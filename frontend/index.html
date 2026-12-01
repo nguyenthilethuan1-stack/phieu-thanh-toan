@@ -1963,15 +1963,7 @@ function removeSessionPreview(scopeKey, rowIndex, fileName) {
           tabsContainer.innerHTML = '';
         }
       }
-
-      const isImage =
-        /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(lowerName) ||
-        (hasInlineData && inlineData.startsWith('data:image/'));
-
-      const isPdf =
-        /\.pdf(\?.*)?$/i.test(lowerName) ||
-        (hasInlineData && inlineData.startsWith('data:application/pdf'));
-
+     
 if (img) {
         img.style.display = 'none';
         img.removeAttribute('src');
