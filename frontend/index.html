@@ -607,18 +607,53 @@
         }
 
         nameDiv.innerHTML = filesArray.map((f, index) => {
-          const encoded = encodeURIComponent(JSON.stringify([f]));
-          return `
-            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 2px; background: #f1f5f9; padding: 2px 5px; border-radius: 3px;">
-              <a href="javascript:void(0);" onclick="openFilePreview(JSON.parse(decodeURIComponent('${encoded}')))" style="color: #0d6efd; text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;" title="Bấm để xem: ${f.name}">
-                📎 ${f.name}
-              </a>
-              <button type="button" onclick="removeRowFile(this, ${index})" style="background: none; border: none; color: #dc3545; font-weight: bold; cursor: pointer; padding: 0 3px; font-size: 12px;" title="Xóa file này">×</button>
-            </div>
-          `;
-        }).join('');
-      }
-          let pendingDriveItems = [];
+  const safeTitle = String(f.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const safeLabel = String(f.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `
+    <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 2px; background: #f1f5f9; padding: 2px 5px; border-radius: 3px;">
+      <a href="javascript:void(0);" data-file-index="${index}" onclick="openRowFilePreview(this, ${index})" style="color: #0d6efd; text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;" title="Bấm để xem: ${safeTitle}">
+        📎 ${safeLabel}
+      </a>
+      <button type="button" onclick="removeRowFile(this, ${index})" style="background: none; border: none; color: #dc3545; font-weight: bold; cursor: pointer; padding: 0 3px; font-size: 12px;" title="Xóa file này">×</button>
+    </div>
+  `;
+}).join('');
+
+tr._rowFiles = filesArray;
+window.openRowFilePreview = function (el, index) {
+  const tr = el.closest('tr');
+  let list = Array.isArray(tr?._rowFiles) ? tr._rowFiles : [];
+
+  if (!list.length && tr?.dataset?.filesJson) {
+    try {
+      list = JSON.parse(tr.dataset.filesJson) || [];
+    } catch (e) {
+      list = [];
+    }
+  }
+
+  if (!list.length) return;
+
+  const targetIndex = Math.max(0, Math.min(Number(index) || 0, list.length - 1));
+  const rowKey = (tr && (tr.dataset?.rowId || tr.id))
+    ? String(tr.dataset.rowId || tr.id)
+    : String(tr && typeof tr.rowIndex === 'number' ? tr.rowIndex : 0);
+
+  const normalizedList = list.map((item) => {
+    const cachedUrl = (!item.data && typeof getSessionPreview === 'function')
+      ? (getSessionPreview('any', rowKey, item.name) || getSessionPreview('any', '0', item.name) || '')
+      : '';
+    return {
+      ...item,
+      data: item.data || cachedUrl,
+      url: item.url || item.data || cachedUrl
+    };
+  });
+
+  if (typeof openFilePreview === 'function') {
+    openFilePreview(normalizedList, targetIndex);
+  }
+};
 
 function normalizeDriveUploadResponse(data, fallbackName = '', fallbackMime = '') {
   const rawItems = Array.isArray(data)
