@@ -706,16 +706,32 @@ function normalizeDriveUploadResponse(data, fallbackName = '', fallbackMime = ''
     .filter(Boolean);
 }
 
+window.pendingDriveItems = Array.isArray(window.pendingDriveItems)
+  ? window.pendingDriveItems
+  : [];
+
 function addPendingDriveItems(newItems) {
   if (!Array.isArray(newItems) || newItems.length === 0) return;
+
+  const queue = window.pendingDriveItems;
   for (const item of newItems) {
-    const exists = pendingDriveItems.some(
+    const exists = queue.some(
       (x) =>
         (x.tempFileName && item.tempFileName && x.tempFileName === item.tempFileName) ||
-        (x.tempPath && item.tempPath && x.tempPath === item.tempPath)
+        (x.tempPath && item.tempPath && x.tempPath === item.tempPath) ||
+        (
+          !x.tempFileName &&
+          !item.tempFileName &&
+          !x.tempPath &&
+          !item.tempPath &&
+          x.originalName &&
+          item.originalName &&
+          x.originalName === item.originalName &&
+          x.size === item.size
+        )
     );
     if (!exists) {
-      pendingDriveItems.push(item);
+      queue.push(item);
     }
   }
 }
