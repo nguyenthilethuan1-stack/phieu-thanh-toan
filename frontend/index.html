@@ -1972,102 +1972,91 @@ function removeSessionPreview(scopeKey, rowIndex, fileName) {
         /\.pdf(\?.*)?$/i.test(lowerName) ||
         (hasInlineData && inlineData.startsWith('data:application/pdf'));
 
-      if (img) {
+if (img) {
         img.style.display = 'none';
-        img.src = '';
+        img.removeAttribute('src');
         img.onerror = null;
       }
       if (iframe) {
         iframe.style.display = 'none';
-        iframe.src = '';
+        iframe.removeAttribute('src');
       }
-      if (isImage) {
-        const rawTargetName = String(
-          file.name || file.fileName || file.originalName || file.title || ''
-        )
-          .trim()
-          .toLowerCase();
 
-        let cachedData = '';
-        const cacheMap = window.sessionPreviewCache;
-        if (cacheMap && typeof cacheMap.entries === 'function') {
-          for (const [k, v] of cacheMap.entries()) {
-            const dataUrl = v && typeof v === 'object' ? v.dataUrl : v;
-            if (!dataUrl || typeof dataUrl !== 'string') continue;
-            if (!dataUrl.startsWith('data:') && !dataUrl.startsWith('blob:')) continue;
+      const rawTargetName = String(
+        file.name || file.fileName || file.originalName || file.title || ''
+      )
+        .trim()
+        .toLowerCase();
 
-            const keyLower = String(k).toLowerCase();
-            if (rawTargetName && keyLower.endsWith('::' + rawTargetName)) {
+      let cachedData = '';
+      const cacheMap = window.sessionPreviewCache;
+      if (cacheMap && typeof cacheMap.entries === 'function' && rawTargetName) {
+        for (const [k, v] of cacheMap.entries()) {
+          const dataUrl = v && typeof v === 'object' ? v.dataUrl : v;
+          if (typeof dataUrl === 'string' && (dataUrl.startsWith('data:') || dataUrl.startsWith('blob:'))) {
+            if (String(k).toLowerCase().endsWith('::' + rawTargetName)) {
               cachedData = dataUrl;
               break;
             }
           }
-
-          // Dự phòng: nếu tên file trên bản ghi sau lưu bị đổi/khác nhẹ nhưng trong cache chỉ có 1 ảnh mới nhất
-          if (!cachedData) {
-            let latestEntry = null;
-            for (const [, v] of cacheMap.entries()) {
-              const dataUrl = v && typeof v === 'object' ? v.dataUrl : v;
-              const updatedAt = v && typeof v === 'object' ? (v.updatedAt || 0) : 0;
-              if (dataUrl && (dataUrl.startsWith('data:') || dataUrl.startsWith('blob:'))) {
-                if (!latestEntry || updatedAt >= latestEntry.updatedAt) {
-                  latestEntry = { dataUrl, updatedAt };
-                }
-              }
-            }
-            if (latestEntry) {
-              cachedData = latestEntry.dataUrl;
-            }
-          }
         }
+      }
 
-        const imgSrc = cachedData || (hasInlineData ? inlineData : getAttachmentDisplayUrl(file, 'image'));
+      const directSrc = cachedData || (hasInlineData ? inlineData : '');
 
-        const isValidImgSrc =
-          typeof imgSrc === 'string' &&
-          imgSrc.trim().length > 0 &&
-          imgSrc.trim() !== window.location.href &&
-          (imgSrc.startsWith('data:') || imgSrc.startsWith('blob:') || /^https?:\/\//i.test(imgSrc));
+      const isImage =
+        /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(lowerName) ||
+        (directSrc && directSrc.startsWith('data:image/'));
 
-        if (img && isValidImgSrc) {
-          let retried = false;
-          let finalSrc = imgSrc;
-          if (!finalSrc.startsWith('data:') && !finalSrc.startsWith('blob:')) {
-            finalSrc += (finalSrc.includes('?') ? '&' : '?') + '_t=' + Date.now();
-          }
+      const isPdf =
+        /\.pdf(\?.*)?$/i.test(lowerName) ||
+        (directSrc && directSrc.startsWith('data:application/pdf'));
 
+      const isOfficeDoc = /\.(docx?|xlsx?|pptx?|csv)(\?.*)?$/i.test(lowerName);
+
+      // 1. Ảnh: hiển thị trực tiếp trên <img> trong modal
+      if (isImage && (directSrc || driveViewUrl)) {
+        const imgUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl;
+        if (img) {
           img.style.display = 'block';
           img.onerror = () => {
-            if (!retried && !finalSrc.startsWith('data:') && !finalSrc.startsWith('blob:')) {
-              retried = true;
-              const retrySrc = finalSrc.replace(/([?&]_t=)\d+/, '$1' + Date.now()) + '&_r=1';
-              img.src = retrySrc;
-              return;
-            }
             img.style.display = 'none';
-            if (!cachedData && driveViewUrl) {
-              window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
+            if (iframe && imgUrl) {
+              iframe.style.display = 'block';
+              iframe.src = imgUrl;
             }
           };
-          img.src = finalSrc;
-        } else if (img) {
-          img.style.display = 'none';
-          img.removeAttribute('src');
-          if (!cachedData && driveViewUrl) {
-            window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
-          }
+          img.src = imgUrl;
         }
-      
-      } else if (isPdf && hasInlineData) {
+        return;
+      }
+
+      // 2. PDF có dữ liệu nội tuyến: hiển thị trực tiếp trên <iframe> trong modal
+      if (isPdf && directSrc) {
         if (iframe) {
           iframe.style.display = 'block';
-          iframe.src = inlineData;
+          iframe.src = directSrc;
         }
-      } else if (driveViewUrl) {
-        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
-      } else if (hasInlineData && iframe) {
+        return;
+      }
+
+      // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
+      let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
+      const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
+
+      if (fileId || embedUrl.includes('drive.google.com')) {
+        if (fileId) {
+          embedUrl = `https://drive.google.com/file/d/${fileId}/preview`;
+        } else if (embedUrl.includes('/view')) {
+          embedUrl = embedUrl.replace(/\/view(\?.*)?$/, '/preview');
+        }
+      } else if (isOfficeDoc && /^https?:\/\//i.test(embedUrl) && !embedUrl.includes('docs.google.com/gview')) {
+        embedUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(embedUrl)}`;
+      }
+
+      if (iframe && embedUrl) {
         iframe.style.display = 'block';
-        iframe.src = inlineData;
+        iframe.src = embedUrl;
       }
     }
 
