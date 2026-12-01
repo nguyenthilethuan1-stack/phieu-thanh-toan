@@ -777,11 +777,31 @@ app.delete('/api/requests/:id', async (req, res) => {
 
 async function seedUsers() {
   try {
+    const adminDefaultPassword = process.env.DEFAULT_ADMIN_PASSWORD;
+    if (!adminDefaultPassword) {
+      console.warn('Bỏ qua seed admin: chưa cấu hình biến môi trường DEFAULT_ADMIN_PASSWORD');
+      return;
+    }
+
     const defaultUsers = [
-      { username: 'admin', password: '123', fullName: 'Quản Trị Hệ Thống', department: 'Ban Giám Đốc', role: 'admin' },
-          ];
+      {
+        username: 'admin',
+        password: adminDefaultPassword,
+        fullName: 'Quản Trị Hệ Thống'
+        // Giữ nguyên các trường khác đang có trên dòng 781 của bạn (ví dụ department, role...)
+      }
+    ];
+
     for (let u of defaultUsers) {
-      await User.findOneAndUpdate({ username: u.username }, u, { upsert: true, new: true, setDefaultsOnInsert: true });
+      const { password, ...restUserFields } = u;
+      await User.findOneAndUpdate(
+        { username: u.username },
+        {
+          $set: restUserFields,
+          $setOnInsert: { password: password }
+        },
+        { upsert: true, new: true }
+      );
     }
   } catch (err) {
     console.error('Lỗi khởi tạo tài khoản:', err.message);
