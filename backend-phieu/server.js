@@ -25,9 +25,16 @@ function getVietnamYearMonth(dateInput) {
   });
 
   const parts = formatter.formatToParts(safeDate);
-  const year = parts.find((p) => p.type === 'year')?.value || '2026';
-  const month = parts.find((p) => p.type === 'month')?.value || '11';
-  return { year, month };
+const nowParts = formatter.formatToParts(new Date());
+
+const year =
+  parts.find((p) => p.type === 'year')?.value ||
+  nowParts.find((p) => p.type === 'year')?.value;
+const month =
+  parts.find((p) => p.type === 'month')?.value ||
+  nowParts.find((p) => p.type === 'month')?.value;
+
+return { year, month };
 }
 
 function extractBase64Payload(rawData) {
@@ -237,13 +244,25 @@ function departmentPrefix(department) {
 }
 
 function yearMonthInVietnam(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parsed = date ? new Date(date) : new Date();
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
     month: '2-digit'
-  }).formatToParts(new Date(date));
-  const year = parts.find(part => part.type === 'year').value;
-  const month = parts.find(part => part.type === 'month').value;
+  });
+
+  const parts = formatter.formatToParts(safeDate);
+  const nowParts = formatter.formatToParts(new Date());
+
+  const year =
+    parts.find((part) => part.type === 'year')?.value ||
+    nowParts.find((part) => part.type === 'year')?.value;
+  const month =
+    parts.find((part) => part.type === 'month')?.value ||
+    nowParts.find((part) => part.type === 'month')?.value;
+
   return `${year}${month}`;
 }
 
