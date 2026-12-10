@@ -25,16 +25,150 @@ function getVietnamYearMonth(dateInput) {
   });
 
   const parts = formatter.formatToParts(safeDate);
-const nowParts = formatter.formatToParts(new Date());
+  const nowParts = formatter.formatToParts(new Date());
 
-const year =
-  parts.find((p) => p.type === 'year')?.value ||
-  nowParts.find((p) => p.type === 'year')?.value;
-const month =
-  parts.find((p) => p.type === 'month')?.value ||
-  nowParts.find((p) => p.type === 'month')?.value;
+  const year =
+    parts.find((p) => p.type === 'year')?.value ||
+    nowParts.find((p) => p.type === 'year')?.value;
+  const month =
+    parts.find((p) => p.type === 'month')?.value ||
+    nowParts.find((p) => p.type === 'month')?.value;
 
-return { year, month };
+  return { year, month };
+}
+const BACKUP_DRIVE_FOLDER = process.env.BACKUP_DRIVE_FOLDER || 'Sao_luu_he_thong';
+const AUTO_BACKUP_COOLDOWN_MS = 15 * 60 * 1000; // Giãn cách 15 phút
+let lastAutoBackupAt = 0;
+let isBackupRunning = false;
+
+function getVietnamDateAndTime(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(date);
+
+  const getVal = (type, fallback = '00') =>
+    parts.find((p) => p.type === type)?.value || fallback;
+
+  const y = getVal('year', '0000');
+  const m = getVal('month', '01');
+  const d = getVal('day', '01');
+  const hh = getVal('hour', '00');
+  const mm = getVal('minute', '00');
+
+  return {
+    dateStr: `${y}-${m}-${d}`,
+    dateTimeStr: `${y}-${m}-${d}_${hh}-${mm}`
+  };
+}
+
+function buildBackupFileName(reason = 'auto', date = new Date()) {
+  const { dateStr, dateTimeStr } = getVietnamDateAndTime(date);
+  if (reason === 'manual') {
+    return `backup-phieu-manual-${dateTimeStr}.json`;
+  }
+  return `backup-phieu-auto-${dateStr}.json`;
+}
+
+async function pushBackupSnapshotToDrive(reason = 'auto', { force = false } = {}) {
+  if (!APPS_SCRIPT_URL) {
+    return { ok: false, skipped: true, error: 'Chưa cấu hình GOOGLE_APPS_SCRIPT_URL' };
+  }
+
+  const isManual = reason === 'manual' || force === true;
+  const now = Date.now();
+
+  if (!isManual && now - lastAutoBackupAt < AUTO_BACKUP_COOLDOWN_MS) {
+    const remainingSec = Math.ceil((AUTO_BACKUP_COOLDOWN_MS - (now - lastAutoBackupAt)) / 1000);
+    return { ok: true, skipped: true, reason: `cooldown_${remainingSec}s` };
+  }
+
+  if (isBackupRunning) {
+    return { ok: true, skipped: true, reason: 'already_running' };
+  }
+
+  isBackupRunning = true;
+  try {
+    const allRequests = await PaymentRequest.find({}).lean();
+    const fileName = buildBackupFileName(isManual ? 'manual' : 'auto', new Date());
+
+    const backupObj = {
+      schemaVersion: 1,
+      backupType: isManual ? 'manual' : 'auto',
+      createdAt: new Date().toISOString(),
+      reason,
+      total: allRequests.length,
+      requests: allRequests
+    };
+
+    const base64Data = Buffer.from(JSON.stringify(backupObj, null, 2), 'utf8').toString('base64');
+
+    const payload = {
+      fileName,
+      mimeType: 'application/json',
+      base64Data,
+      year: 'Backup',
+      month: BACKUP_DRIVE_FOLDER,
+      department: BACKUP_DRIVE_FOLDER,
+      requestCode: BACKUP_DRIVE_FOLDER,
+      requestFolderName: BACKUP_DRIVE_FOLDER,
+      yearFolderName: 'Backup',
+      monthFolderName: BACKUP_DRIVE_FOLDER,
+      deptFolderName: BACKUP_DRIVE_FOLDER,
+      isBackup: true,
+      backupType: isManual ? 'manual' : 'auto',
+      overwriteSameName: !isManual
+    };
+
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (_) {
+      parsed = { raw: text };
+    }
+
+    if (!res.ok || parsed?.success === false) {
+      console.error('[BackupDrive] Lỗi đẩy file sao lưu:', {
+        status: res.status,
+        fileName,
+        preview: text.slice(0, 300)
+      });
+      return { ok: false, error: parsed?.error || `HTTP ${res.status}`, fileName };
+    }
+
+    if (!isManual) {
+      lastAutoBackupAt = Date.now();
+    }
+
+    console.log('[BackupDrive] Đã sao lưu lên Drive:', fileName, '-> thư mục:', BACKUP_DRIVE_FOLDER);
+    return { ok: true, fileName, total: allRequests.length, data: parsed };
+  } catch (err) {
+    console.error('[BackupDrive] Ngoại lệ khi sao lưu:', err?.message || err);
+    return { ok: false, error: err?.message || 'Lỗi không xác định' };
+  } finally {
+    isBackupRunning = false;
+  }
+}
+
+function scheduleAutoBackupOnChange(reason = 'change') {
+  setImmediate(() => {
+    pushBackupSnapshotToDrive(reason, { force: false }).catch((err) => {
+      console.error('[BackupDrive] Lỗi gọi ngầm:', err?.message || err);
+    });
+  });
 }
 
 function extractBase64Payload(rawData) {
@@ -78,24 +212,24 @@ async function syncDriveAttachmentsInBackground(requestDoc, driveAttachments = [
         item?.type ||
         'application/octet-stream';
       const cleanCode = String(requestDoc?.requestCode || '')
-  .replace(/[\\/:*?"<>|]/g, '-')
-  .trim();
-const requestFolderName = cleanCode || 'Chua_co_so_phieu';
+        .replace(/[\\/:*?"<>|]/g, '-')
+        .trim();
+      const requestFolderName = cleanCode || 'Chua_co_so_phieu';
 
-const payload = {
-  fileName,
-  mimeType,
-  base64Data,
-  year,
-  month,
-  department,
-  requestCode: requestDoc?.requestCode || '',
-  requestFolderName,
-  yearFolderName: year,
-  monthFolderName: month,
-  deptFolderName: department,
-  requestId: String(requestDoc?._id || requestDoc?.id || '')
-};
+      const payload = {
+        fileName,
+        mimeType,
+        base64Data,
+        year,
+        month,
+        department,
+        requestCode: requestDoc?.requestCode || '',
+        requestFolderName,
+        yearFolderName: year,
+        monthFolderName: month,
+        deptFolderName: department,
+        requestId: String(requestDoc?._id || requestDoc?.id || '')
+      };
 
       const res = await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
@@ -205,18 +339,18 @@ const payload = {
 // --- CẤU HÌNH THƯ MỤC UPLOAD VẬT LÝ ---
 const uploadDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+  fs.mkdirSync(uploadDir, { recursive: true });
 }
 
 const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, 'uploads/');
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-        cb(null, uniqueSuffix + '-' + originalName);
-    }
+  destination: function (req, file, cb) {
+    cb(null, 'uploads/');
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    cb(null, uniqueSuffix + '-' + originalName);
+  }
 });
 const upload = multer({ storage: storage });
 
@@ -326,10 +460,10 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true },
   fullName: { type: String, required: true },
   department: { type: String, default: 'Chung' },
-  role: { 
-    type: String, 
-    required: true, 
-    enum: ['nhanvien', 'tbp', 'kt_thanhtoan', 'ktt', 'pgd_sx', 'giam_doc', 'admin'] 
+  role: {
+    type: String,
+    required: true,
+    enum: ['nhanvien', 'tbp', 'kt_thanhtoan', 'ktt', 'pgd_sx', 'giam_doc', 'admin']
   },
   managerId: { type: String, default: '' },
   zaloPhone: { type: String, default: '' }
@@ -379,7 +513,10 @@ const paymentRequestSchema = new mongoose.Schema({
   ktApprovedAt: { type: Date, default: null },
   kttApprovedAt: { type: Date, default: null },
   pgdApprovedAt: { type: Date, default: null },
-  gdApprovedAt: { type: Date, default: null }
+  gdApprovedAt: { type: Date, default: null },
+  isDeleted: { type: Boolean, default: false },
+  deletedAt: { type: Date, default: null },
+  deletedBy: { type: String, default: null }
 });
 const PaymentRequest = mongoose.model('PaymentRequest', paymentRequestSchema);
 function normalizeVnPhone(phone = '') {
@@ -413,17 +550,17 @@ app.get('/api/departments', (req, res) => {
 });
 
 app.post('/api/login', async (req, res) => {
-    try {
-        const { username, password } = req.body;
-        const user = await User.findOne({ username, password });
-        if (user) {
-            res.json({ success: true, user });
-        } else {
-            res.status(401).json({ error: 'Tên đăng nhập hoặc mật khẩu không đúng!' });
-        }
-    } catch (err) {
-        res.status(500).json({ error: err.message });
+  try {
+    const { username, password } = req.body;
+    const user = await User.findOne({ username, password });
+    if (user) {
+      res.json({ success: true, user });
+    } else {
+      res.status(401).json({ error: 'Tên đăng nhập hoặc mật khẩu không đúng!' });
     }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/users', async (req, res) => {
@@ -489,9 +626,9 @@ app.put('/api/users/:username/change-password', async (req, res) => {
 app.post('/api/requests', async (req, res) => {
   try {
     const {
-        title, amount, costType, department, supplierName, bankAccount,
-        description, details, attachments, driveAttachments, createdBy, requestCode: preferredCode
-      } = req.body;
+      title, amount, costType, department, supplierName, bankAccount,
+      description, details, attachments, driveAttachments, createdBy, requestCode: preferredCode
+    } = req.body;
 
     let requestCode = await resolveRequestCode(department, preferredCode);
     let savedRequest = null;
@@ -527,6 +664,7 @@ app.post('/api/requests', async (req, res) => {
       });
     }
 
+    scheduleAutoBackupOnChange('create');
     res.status(201).json({ message: 'Tạo phiếu thành công!', request: savedRequest });
   } catch (err) {
     console.error('Lỗi khi tạo phiếu:', err);
@@ -537,9 +675,9 @@ app.post('/api/requests', async (req, res) => {
 app.put('/api/requests/:id', async (req, res) => {
   try {
     const {
-  title, amount, costType, department, supplierName, bankAccount,
-  description, details, attachments
-} = req.body;
+      title, amount, costType, department, supplierName, bankAccount,
+      description, details, attachments
+    } = req.body;
     const existingRequest = await PaymentRequest.findById(req.params.id);
     if (!existingRequest) {
       return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
@@ -548,37 +686,38 @@ app.put('/api/requests/:id', async (req, res) => {
       return res.status(400).json({ error: 'Phiếu đã được cấp trên duyệt, không thể chỉnh sửa!' });
     }
     const cleanedDetails = Array.isArray(details)
-  ? stripBase64FromDetailsForMongo(details)
-  : details;
+      ? stripBase64FromDetailsForMongo(details)
+      : details;
     const updatedRequest = await PaymentRequest.findByIdAndUpdate(
       req.params.id,
       { title, amount, costType, department, supplierName, bankAccount, description, details: cleanedDetails, attachments: sanitizeAttachmentsForMongo(attachments || []) },
       { new: true }
     );
-const filesToSync = [];
-if (Array.isArray(req.body?.driveAttachments)) {
-  filesToSync.push(...req.body.driveAttachments);
-}
-if (Array.isArray(req.body?.details)) {
-  for (const row of req.body.details) {
-    if (Array.isArray(row?.attachments)) {
-      for (const att of row.attachments) {
-        if (att && (att.dataUrl || att.data || att.base64)) {
-          filesToSync.push(att);
+    const filesToSync = [];
+    if (Array.isArray(req.body?.driveAttachments)) {
+      filesToSync.push(...req.body.driveAttachments);
+    }
+    if (Array.isArray(req.body?.details)) {
+      for (const row of req.body.details) {
+        if (Array.isArray(row?.attachments)) {
+          for (const att of row.attachments) {
+            if (att && (att.dataUrl || att.data || att.base64)) {
+              filesToSync.push(att);
+            }
+          }
         }
       }
     }
-  }
-}
-if (filesToSync.length > 0 && updatedRequest) {
-  const requestForSync = {
-    ...(updatedRequest.toObject ? updatedRequest.toObject() : updatedRequest),
-    requestCode: updatedRequest.requestCode || existingRequest.requestCode || ''
-  };
-  setImmediate(() => {
-    syncDriveAttachmentsInBackground(requestForSync, filesToSync);
-  });
-}
+    if (filesToSync.length > 0 && updatedRequest) {
+      const requestForSync = {
+        ...(updatedRequest.toObject ? updatedRequest.toObject() : updatedRequest),
+        requestCode: updatedRequest.requestCode || existingRequest.requestCode || ''
+      };
+      setImmediate(() => {
+        syncDriveAttachmentsInBackground(requestForSync, filesToSync);
+      });
+    }
+    scheduleAutoBackupOnChange('update');
     res.json({ message: 'Cập nhật nội dung phiếu thành công!', request: updatedRequest });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -586,49 +725,55 @@ if (filesToSync.length > 0 && updatedRequest) {
 });
 
 app.get('/api/requests', async (req, res) => {
-    try {
-        const { role, department, username, status, departmentFilter } = req.query;
-        let query = {};
+  try {
+    const { role, department, username, status, departmentFilter, onlyDeleted } = req.query;
+    let query = {};
 
-        if (role === 'nhanvien') {
-            const user = await User.findOne({ username });
-            if (user) {
-                query.createdBy = { $in: [user.fullName, username] };
-            } else {
-                query.createdBy = username;
-            }
-        } else if (role === 'tbp') {
-            if (department) {
-                query.department = { $regex: new RegExp('^' + department.trim() + '$', 'i') };
-            } else {
-                query.department = 'KHÔNG_CÓ_BỘ_PHẬN';
-            }
-        }
-
-        if (departmentFilter && role !== 'tbp') {
-            query.department = departmentFilter;
-        }
-
-        if (status) {
-  const s = String(status).trim().toLowerCase();
-  if (s.includes('chờ duyệt')) {
-    query.status = { $not: /hoàn tất|từ chối/i };
-  } else if (s.includes('chờ thanh toán')) {
-    query.status = /hoàn tất/i;
-    query.paidStatus = { $ne: 'Đã thanh toán' };
-  } else if (s.includes('đã thanh toán')) {
-    query.paidStatus = 'Đã thanh toán';
-  } else if (s.includes('từ chối')) {
-    query.status = { $regex: 'từ chối', $options: 'i' };
-  }
-}
-
-        const requests = await PaymentRequest.find(query).sort({ submittedAt: -1, createdAt: -1 }).lean();
-        res.json(requests);
-    } catch (err) {
-        console.error('Lỗi API requests:', err);
-        res.status(500).json({ error: err.message });
+    if (onlyDeleted === 'true') {
+      query.isDeleted = true;
+    } else {
+      query.isDeleted = { $ne: true };
     }
+
+    if (role === 'nhanvien') {
+      const user = await User.findOne({ username });
+      if (user) {
+        query.createdBy = { $in: [user.fullName, username] };
+      } else {
+        query.createdBy = username;
+      }
+    } else if (role === 'tbp') {
+      if (department) {
+        query.department = { $regex: new RegExp('^' + department.trim() + '$', 'i') };
+      } else {
+        query.department = 'KHÔNG_CÓ_BỘ_PHẬN';
+      }
+    }
+
+    if (departmentFilter && role !== 'tbp') {
+      query.department = departmentFilter;
+    }
+
+    if (status) {
+      const s = String(status).trim().toLowerCase();
+      if (s.includes('chờ duyệt')) {
+        query.status = { $not: /hoàn tất|từ chối/i };
+      } else if (s.includes('chờ thanh toán')) {
+        query.status = /hoàn tất/i;
+        query.paidStatus = { $ne: 'Đã thanh toán' };
+      } else if (s.includes('đã thanh toán')) {
+        query.paidStatus = 'Đã thanh toán';
+      } else if (s.includes('từ chối')) {
+        query.status = { $regex: 'từ chối', $options: 'i' };
+      }
+    }
+
+    const requests = await PaymentRequest.find(query).sort({ submittedAt: -1, createdAt: -1 }).lean();
+    res.json(requests);
+  } catch (err) {
+    console.error('Lỗi API requests:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.put('/api/users/:id', async (req, res) => {
@@ -671,6 +816,7 @@ app.put('/api/requests/:id/paid-status', async (req, res) => {
     if (!updatedRequest) {
       return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
     }
+    scheduleAutoBackupOnChange('paid-status');
     res.json({ message: 'Cập nhật trạng thái thanh toán thành công!', request: updatedRequest });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -690,105 +836,210 @@ app.get('/api/next-request-code', async (req, res) => {
 
 // --- API DUYỆT PHIẾU ĐÃ ĐƯỢC VÁ LỖI CHẶN VƯỢT CẤP & CHỐNG TRÙNG LẶP ---
 app.put('/api/requests/:id/approve', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { action, comment, userRole } = req.body;
-        const reqDoc = await PaymentRequest.findById(id);
-        if (!reqDoc) {
-            return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
-        }
-
-        const now = new Date();
-        let currentStatus = reqDoc.status || '';
-        let isKyThuat = (reqDoc.department || '').toLowerCase().includes('kỹ thuật');
-        const roleNorm = String(userRole || req.body.role || '').trim().toLowerCase();
-
-        if (action === 'approve') {
-            // Kiểm tra nghiêm ngặt phân quyền tuần tự chống vượt cấp
-            if (currentStatus.includes('1. Chờ Trưởng Bộ phận') || !currentStatus) {
-                if (roleNorm && roleNorm !== 'tbp' && roleNorm !== 'admin') {
-                    return res.status(400).json({ error: 'Phiếu chưa được Trưởng Bộ phận duyệt, bạn không có quyền duyệt bước này!' });
-                }
-                reqDoc.status = '2. Chờ KT Thanh toán';
-                reqDoc.tbpApprovedAt = now;
-            } else if (currentStatus.includes('2. Chờ KT Thanh toán')) {
-                if (roleNorm && roleNorm !== 'kt_thanhtoan' && !roleNorm.includes('thanhtoan') && roleNorm !== 'admin') {
-                    return res.status(400).json({ error: 'Chưa đến lượt Kế toán thanh toán duyệt!' });
-                }
-                reqDoc.status = '3. Chờ Kế toán trưởng';
-                reqDoc.ktApprovedAt = now;
-            } else if (currentStatus.includes('3. Chờ Kế toán trưởng')) {
-                if (roleNorm && roleNorm !== 'ktt' && roleNorm !== 'kt_truong' && !roleNorm.includes('ke_toan_truong') && roleNorm !== 'admin') {
-                    return res.status(400).json({ error: 'Chưa đến lượt Kế toán trưởng duyệt!' });
-                }
-                reqDoc.status = isKyThuat ? '4. Chờ Phó GĐ' : '4. Chờ Giám đốc';
-                reqDoc.kttApprovedAt = now;
-            } else if (currentStatus.includes('4. Chờ Phó GĐ')) {
-                if (roleNorm && roleNorm !== 'pgd_sx' && roleNorm !== 'pgdsx' && !roleNorm.includes('pgd') && roleNorm !== 'admin') {
-                    return res.status(400).json({ error: 'Chưa đến lượt Phó GĐ sản xuất duyệt!' });
-                }
-                reqDoc.status = '4. Chờ Giám đốc';
-                reqDoc.pgdApprovedAt = now;
-            } else if (currentStatus.includes('4. Chờ Giám đốc')) {
-                if (roleNorm && roleNorm !== 'giam_doc' && !roleNorm.includes('giamdoc') && roleNorm !== 'admin') {
-                    return res.status(400).json({ error: 'Chưa đến lượt Giám đốc duyệt!' });
-                }
-                reqDoc.status = '5. Đã hoàn tất';
-                reqDoc.gdApprovedAt = now;
-            } else {
-                return res.status(400).json({ error: 'Phiếu không ở trạng thái chờ duyệt hợp lệ!' });
-            }
-
-            if (comment) reqDoc.comment = comment;
-        } else if (action === 'reject') {
-            // Nhận diện chức vụ người từ chối để lưu trạng thái minh bạch
-            let roleTitle = 'Người duyệt';
-            if (roleNorm === 'tbp' || roleNorm.includes('truong_bo_phan')) roleTitle = 'Trưởng Bộ Phận';
-            else if (roleNorm === 'kt_thanhtoan' || roleNorm.includes('thanhtoan')) roleTitle = 'Kế Toán Thanh Toán';
-            else if (roleNorm === 'ktt' || roleNorm === 'kt_truong' || roleNorm.includes('ke_toan_truong')) roleTitle = 'Kế Toán Trưởng';
-            else if (roleNorm === 'pgd_sx' || roleNorm.includes('pgd')) roleTitle = 'Phó Giám Đốc';
-            else if (roleNorm === 'giam_doc') roleTitle = 'Giám Đốc';
-            else if (roleNorm === 'admin') roleTitle = 'Admin';
-
-            reqDoc.status = `Đã từ chối (${roleTitle})`;
-            reqDoc.rejectReason = comment || '';
-            if (comment) reqDoc.comment = comment;
-        } else {
-            return res.status(400).json({ error: 'Hành động phê duyệt không hợp lệ!' });
-        }
-
-        await reqDoc.save();
-        res.json({ message: 'Xử lý phiếu thành công!', request: reqDoc });
-    } catch (err) {
-        console.error('Lỗi server khi duyệt:', err);
-        res.status(500).json({ error: 'Lỗi máy chủ: ' + err.message });
+  try {
+    const { id } = req.params;
+    const { action, comment, userRole } = req.body;
+    const reqDoc = await PaymentRequest.findById(id);
+    if (!reqDoc) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
     }
+
+    const now = new Date();
+    let currentStatus = reqDoc.status || '';
+    let isKyThuat = (reqDoc.department || '').toLowerCase().includes('kỹ thuật');
+    const roleNorm = String(userRole || req.body.role || '').trim().toLowerCase();
+
+    if (action === 'approve') {
+      // Kiểm tra nghiêm ngặt phân quyền tuần tự chống vượt cấp
+      if (currentStatus.includes('1. Chờ Trưởng Bộ phận') || !currentStatus) {
+        if (roleNorm && roleNorm !== 'tbp' && roleNorm !== 'admin') {
+          return res.status(400).json({ error: 'Phiếu chưa được Trưởng Bộ phận duyệt, bạn không có quyền duyệt bước này!' });
+        }
+        reqDoc.status = '2. Chờ KT Thanh toán';
+        reqDoc.tbpApprovedAt = now;
+      } else if (currentStatus.includes('2. Chờ KT Thanh toán')) {
+        if (roleNorm && roleNorm !== 'kt_thanhtoan' && !roleNorm.includes('thanhtoan') && roleNorm !== 'admin') {
+          return res.status(400).json({ error: 'Chưa đến lượt Kế toán thanh toán duyệt!' });
+        }
+        reqDoc.status = '3. Chờ Kế toán trưởng';
+        reqDoc.ktApprovedAt = now;
+      } else if (currentStatus.includes('3. Chờ Kế toán trưởng')) {
+        if (roleNorm && roleNorm !== 'ktt' && roleNorm !== 'kt_truong' && !roleNorm.includes('ke_toan_truong') && roleNorm !== 'admin') {
+          return res.status(400).json({ error: 'Chưa đến lượt Kế toán trưởng duyệt!' });
+        }
+        reqDoc.status = isKyThuat ? '4. Chờ Phó GĐ' : '4. Chờ Giám đốc';
+        reqDoc.kttApprovedAt = now;
+      } else if (currentStatus.includes('4. Chờ Phó GĐ')) {
+        if (roleNorm && roleNorm !== 'pgd_sx' && roleNorm !== 'pgdsx' && !roleNorm.includes('pgd') && roleNorm !== 'admin') {
+          return res.status(400).json({ error: 'Chưa đến lượt Phó GĐ sản xuất duyệt!' });
+        }
+        reqDoc.status = '4. Chờ Giám đốc';
+        reqDoc.pgdApprovedAt = now;
+      } else if (currentStatus.includes('4. Chờ Giám đốc')) {
+        if (roleNorm && roleNorm !== 'giam_doc' && !roleNorm.includes('giamdoc') && roleNorm !== 'admin') {
+          return res.status(400).json({ error: 'Chưa đến lượt Giám đốc duyệt!' });
+        }
+        reqDoc.status = '5. Đã hoàn tất';
+        reqDoc.gdApprovedAt = now;
+      } else {
+        return res.status(400).json({ error: 'Phiếu không ở trạng thái chờ duyệt hợp lệ!' });
+      }
+
+      if (comment) reqDoc.comment = comment;
+    } else if (action === 'reject') {
+      // Nhận diện chức vụ người từ chối để lưu trạng thái minh bạch
+      let roleTitle = 'Người duyệt';
+      if (roleNorm === 'tbp' || roleNorm.includes('truong_bo_phan')) roleTitle = 'Trưởng Bộ Phận';
+      else if (roleNorm === 'kt_thanhtoan' || roleNorm.includes('thanhtoan')) roleTitle = 'Kế Toán Thanh Toán';
+      else if (roleNorm === 'ktt' || roleNorm === 'kt_truong' || roleNorm.includes('ke_toan_truong')) roleTitle = 'Kế Toán Trưởng';
+      else if (roleNorm === 'pgd_sx' || roleNorm.includes('pgd')) roleTitle = 'Phó Giám Đốc';
+      else if (roleNorm === 'giam_doc') roleTitle = 'Giám Đốc';
+      else if (roleNorm === 'admin') roleTitle = 'Admin';
+
+      reqDoc.status = `Đã từ chối (${roleTitle})`;
+      reqDoc.rejectReason = comment || '';
+      if (comment) reqDoc.comment = comment;
+    } else {
+      return res.status(400).json({ error: 'Hành động phê duyệt không hợp lệ!' });
+    }
+
+    await reqDoc.save();
+    scheduleAutoBackupOnChange('approve');
+    res.json({ message: 'Xử lý phiếu thành công!', request: reqDoc });
+  } catch (err) {
+    console.error('Lỗi server khi duyệt:', err);
+    res.status(500).json({ error: 'Lỗi máy chủ: ' + err.message });
+  }
 });
 
 // API Upload file lẻ trả về đường dẫn URL công khai
 app.post('/api/upload', upload.array('files'), (req, res) => {
-    try {
-        if (!req.files || req.files.length === 0) {
-            return res.status(400).json({ error: 'Không có file nào được tải lên!' });
-        }
-        const fileUrls = req.files.map(file => {
-            const baseUrl = `${req.protocol}://${req.get('host')}`;
-            return {
-                name: Buffer.from(file.originalname, 'latin1').toString('utf8'),
-                data: `${baseUrl}/uploads/${file.filename}`
-            };
-        });
-        res.json({ success: true, files: fileUrls });
-    } catch (err) {
-        console.error('Lỗi upload file:', err);
-        res.status(500).json({ error: err.message });
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Không có file nào được tải lên!' });
     }
+    const fileUrls = req.files.map(file => {
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      return {
+        name: Buffer.from(file.originalname, 'latin1').toString('utf8'),
+        data: `${baseUrl}/uploads/${file.filename}`
+      };
+    });
+    res.json({ success: true, files: fileUrls });
+  } catch (err) {
+    console.error('Lỗi upload file:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/requests/:id', async (req, res) => {
   try {
-    await PaymentRequest.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Xóa phiếu thành công!' });
+    if (req.query.hard === 'true') {
+      const deletedHard = await PaymentRequest.findByIdAndDelete(req.params.id);
+      if (!deletedHard) {
+        return res.status(404).json({ error: 'Không tìm thấy phiếu cần xóa hẳn!' });
+      }
+      scheduleAutoBackupOnChange('delete-hard');
+      return res.json({ message: 'Đã xóa hẳn phiếu khỏi hệ thống!' });
+    }
+
+    const deletedBy = req.body?.deletedBy || req.query?.deletedBy || 'admin';
+    const updated = await PaymentRequest.findByIdAndUpdate(
+      req.params.id,
+      {
+        isDeleted: true,
+        deletedAt: new Date(),
+        deletedBy
+      },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu cần xóa!' });
+    }
+    scheduleAutoBackupOnChange('delete-soft');
+    res.json({ message: 'Đã chuyển phiếu vào thùng rác!', request: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// API Sao lưu tay lên Google Drive (dành cho admin)
+app.post('/api/backup/drive', async (req, res) => {
+  try {
+    const result = await pushBackupSnapshotToDrive('manual', { force: true });
+    if (!result.ok) {
+      return res.status(500).json({ error: result.error || 'Không thể sao lưu lên Google Drive!' });
+    }
+    res.json({
+      message: `Đã sao lưu (${result.total ?? 0} phiếu) lên thư mục "${BACKUP_DRIVE_FOLDER}" trên Google Drive: ${result.fileName}`,
+      fileName: result.fileName
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// API Khôi phục dữ liệu từ bản sao lưu JSON (upsert theo _id để tránh trùng lặp)
+app.post('/api/requests/restore-backup', async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body) ? req.body : req.body?.requests;
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      return res.status(400).json({ error: 'File sao lưu không có danh sách phiếu hợp lệ!' });
+    }
+
+    const ops = [];
+    for (const item of rawList) {
+      if (!item || typeof item !== 'object') continue;
+      const { _id, __v, ...docFields } = item;
+      if (!docFields || Object.keys(docFields).length === 0) continue;
+
+      if (_id && mongoose.Types.ObjectId.isValid(String(_id))) {
+        ops.push({
+          updateOne: {
+            filter: { _id: new mongoose.Types.ObjectId(String(_id)) },
+            update: { $set: docFields },
+            upsert: true
+          }
+        });
+      } else {
+        ops.push({ insertOne: { document: docFields } });
+      }
+    }
+
+    if (ops.length === 0) {
+      return res.status(400).json({ error: 'Không tìm thấy bản ghi phiếu hợp lệ trong file sao lưu!' });
+    }
+
+    const result = await PaymentRequest.bulkWrite(ops, { ordered: false });
+    scheduleAutoBackupOnChange('after-restore');
+
+    res.json({
+      message: 'Khôi phục dữ liệu từ bản sao lưu thành công!',
+      matched: result.matchedCount || 0,
+      upserted: result.upsertedCount || 0,
+      inserted: result.insertedCount || 0
+    });
+  } catch (err) {
+    console.error('[RestoreBackup] Lỗi khôi phục:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/requests/:id/restore', async (req, res) => {
+  try {
+    const restored = await PaymentRequest.findByIdAndUpdate(
+      req.params.id,
+      {
+        isDeleted: false,
+        deletedAt: null,
+        deletedBy: null
+      },
+      { new: true }
+    );
+    if (!restored) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu cần khôi phục!' });
+    }
+    scheduleAutoBackupOnChange('restore-trash');
+    res.json({ message: 'Đã khôi phục phiếu thành công!', request: restored });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

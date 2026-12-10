@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <link rel="icon" href="data:," />
   <meta charset="UTF-8">
@@ -7,45 +8,234 @@
   <title>Hệ Thống Phê Duyệt Thanh Toán - BVN Quảng Bình</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; }
-    .company-header { max-width: 1050px; margin: 0 auto 20px auto; background: #ffffff; padding: 15px 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 20px; }
-    .company-logo { width: 50px; height: 50px; background-color: #007bff; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
-    .company-name h1 { margin: 0; font-size: 17px; color: #333; text-transform: uppercase; }
-    .company-name p { margin: 3px 0 0 0; font-size: 12px; color: #666; }
-    .container { max-width: 1050px; margin: 0 auto; background: #ffffff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
-    h2, h3 { text-align: center; color: #333; }
-    .form-group { margin-bottom: 15px; }
-    label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
-    button { padding: 8px 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-size: 13px; font-weight: bold; cursor: pointer; }
-    button:hover { opacity: 0.9; }
-    #message, #loginMessage, #userMsg { margin-top: 15px; padding: 10px; border-radius: 4px; display: none; text-align: center; }
-    .success { background-color: #d4edda; color: #155724; }
-    .error { background-color: #f8d7da; color: #721c24; }
-    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 13px; vertical-align: middle; }
-    th { background-color: #007bff; color: white; }
-    tr:nth-child(even) { background-color: #f9f9f9; }
-    .hidden { display: none !important; }
-    .user-info { background: #e9ecef; padding: 10px 15px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .detail-table th, .detail-table td { padding: 6px; }
-    .detail-table input { padding: 6px; font-size: 13px; }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .company-header {
+      max-width: 1600px;
+      width: 98%;
+      margin: 0 auto 20px auto;
+      background: #ffffff;
+      padding: 15px 25px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-sizing: border-box;
+    }
+
+    .company-logo {
+      width: 50px;
+      height: 50px;
+      background-color: #007bff;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .company-name h1 {
+      margin: 0;
+      font-size: 17px;
+      color: #333;
+      text-transform: uppercase;
+    }
+
+    .company-name p {
+      margin: 3px 0 0 0;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .container {
+      max-width: 1600px;
+      width: 98%;
+      margin: 0 auto 20px auto;
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      box-sizing: border-box;
+    }
+
+    h2,
+    h3 {
+      text-align: center;
+      color: #333;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+      color: #555;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+
+    button {
+      padding: 8px 12px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    #message,
+    #loginMessage,
+    #userMsg {
+      margin-top: 15px;
+      padding: 10px;
+      border-radius: 4px;
+      display: none;
+      text-align: center;
+    }
+
+    .success {
+      background-color: #d4edda;
+      color: #155724;
+    }
+
+    .error {
+      background-color: #f8d7da;
+      color: #721c24;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th,
+    td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: left;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    th {
+      background-color: #007bff;
+      color: white;
+    }
+
+    tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .user-info {
+      background: #e9ecef;
+      padding: 10px 15px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .detail-table th,
+    .detail-table td {
+      padding: 6px;
+    }
+
+    .detail-table input {
+      padding: 6px;
+      font-size: 13px;
+    }
 
     /* Tabs */
-    .tab-nav { display: flex; gap: 10px; margin-bottom: 20px; }
-    .tab-btn { background: #6c757d; }
-    .tab-btn.active { background: #007bff; }
+    .tab-nav {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      background: #6c757d;
+    }
+
+    .tab-btn.active {
+      background: #007bff;
+    }
 
     /* Modal Popup */
-    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-    .modal-content { background: #fff; width: 800px; max-height: 90vh; overflow-y: auto; padding: 30px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; }
-    .modal-close { position: absolute; top: 15px; right: 20px; background: #dc3545; color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: #fff;
+      width: 800px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      background: #dc3545;
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
 
     body.role-admin #createFormContainer {
       display: none !important;
     }
   </style>
 </head>
+
 <body>
 
   <div class="company-header">
@@ -78,15 +268,19 @@
     <div class="user-info">
       <div>👤 Xin chào, <b id="userFullName"></b> (<span id="userRoleBadge" style="color: #007bff;"></span>)</div>
       <div style="display: flex; gap: 10px;">
-        <button type="button" onclick="openChangePasswordModal()" style="background: #ffc107; color: black; padding: 5px 10px; font-size: 12px;">🔑 Đổi mật khẩu</button>
-        <button type="button" onclick="logout()" style="background: #dc3545; padding: 5px 10px; font-size: 12px;">Đăng xuất</button>
+        <button type="button" onclick="openChangePasswordModal()"
+          style="background: #ffc107; color: black; padding: 5px 10px; font-size: 12px;">🔑 Đổi mật khẩu</button>
+        <button type="button" onclick="logout()" style="background: #dc3545; padding: 5px 10px; font-size: 12px;">Đăng
+          xuất</button>
       </div>
     </div>
 
     <!-- Thanh chuyển tab (CHỈ ADMIN MỚI THẤY) -->
     <div id="adminNavTab" class="tab-nav hidden">
-      <button type="button" class="tab-btn active" id="tabBtnRequests" onclick="switchTab('requests')">📋 Quản lý Phiếu Thanh Toán</button>
-      <button type="button" class="tab-btn" id="tabBtnUsers" onclick="switchTab('users')">👥 Quản lý Nhân sự & Phân quyền</button>
+      <button type="button" class="tab-btn active" id="tabBtnRequests" onclick="switchTab('requests')">📋 Quản lý Phiếu
+        Thanh Toán</button>
+      <button type="button" class="tab-btn" id="tabBtnUsers" onclick="switchTab('users')">👥 Quản lý Nhân sự & Phân
+        quyền</button>
     </div>
 
     <!-- TAB 1: QUẢN LÝ PHIẾU THANH TOÁN -->
@@ -99,7 +293,8 @@
             <div class="form-group" style="flex: 2;">
               <div class="form-group" style="margin-bottom: 15px;">
                 <label for="requestCode">Số phiếu:</label>
-                <input type="text" id="requestCode" class="form-control" readonly placeholder="Hệ thống tự sinh mã..." style="background-color: #e9ecef; font-weight: bold;">
+                <input type="text" id="requestCode" class="form-control" readonly placeholder="Hệ thống tự sinh mã..."
+                  style="background-color: #e9ecef; font-weight: bold;">
               </div>
               <label for="title">Tiêu đề đề xuất chung:</label>
               <input type="text" id="title" required placeholder="Ví dụ: Thanh toán chi phí vật tư tháng 11">
@@ -158,38 +353,49 @@
               </thead>
               <tbody id="detailRows"></tbody>
             </table>
-            <button type="button" onclick="addRow()" style="margin-top: 10px; background-color: #17a2b8;">+ Thêm dòng</button>
+            <button type="button" onclick="addRow()" style="margin-top: 10px; background-color: #17a2b8;">+ Thêm
+              dòng</button>
           </div>
 
           <!-- PHẦN ĐÍNH KÈM CHỨNG TỪ -->
           <div style="background: #e9ecef; padding: 12px; border-radius: 4px; margin-top: 15px; font-size: 14px;">
-            <div><b>Tổng số tiền:</b> <span id="lblTotalAmount" style="color: #d9534f; font-size: 16px; font-weight: bold;">0</span> VNĐ</div>
-            <div style="margin-top: 5px;"><b>Bằng chữ:</b> <i id="lblAmountInWords" style="color: #333;">Không đồng</i></div>
+            <div><b>Tổng số tiền:</b> <span id="lblTotalAmount"
+                style="color: #d9534f; font-size: 16px; font-weight: bold;">0</span> VNĐ</div>
+            <div style="margin-top: 5px;"><b>Bằng chữ:</b> <i id="lblAmountInWords" style="color: #333;">Không đồng</i>
+            </div>
           </div>
 
           <div style="display: flex; gap: 10px; margin-top: 20px;">
-            <button type="submit" id="btnSubmitForm" style="background-color: #28a745; flex: 2; padding: 12px; font-size: 15px;">Gửi Phiếu Đề Xuất Thanh Toán</button>
-            <button type="button" id="btnNewForm" onclick="resetFormToCreateMode()" style="background-color: #17a2b8; flex: 1; padding: 12px; font-size: 15px;">➕ Lập phiếu mới</button>
-            <button type="button" id="btnCancelEdit" class="hidden" onclick="resetFormToCreateMode()" style="background-color: #6c757d; flex: 1; padding: 12px; font-size: 15px;">Hủy sửa</button>
+            <button type="submit" id="btnSubmitForm"
+              style="background-color: #28a745; flex: 2; padding: 12px; font-size: 15px;">Gửi Phiếu Đề Xuất Thanh
+              Toán</button>
+            <button type="button" id="btnNewForm" onclick="resetFormToCreateMode()"
+              style="background-color: #17a2b8; flex: 1; padding: 12px; font-size: 15px;">➕ Lập phiếu mới</button>
+            <button type="button" id="btnCancelEdit" class="hidden" onclick="resetFormToCreateMode()"
+              style="background-color: #6c757d; flex: 1; padding: 12px; font-size: 15px;">Hủy sửa</button>
           </div>
         </form>
         <div id="message"></div>
       </div>
 
       <!-- 🔍 THANH BỘ LỌC DỮ LIỆU -->
-      <div style="background: #f8f9fa; padding: 12px 15px; border-radius: 8px; margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border: 1px solid #ddd;">
+      <div
+        style="background: #f8f9fa; padding: 12px 15px; border-radius: 8px; margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border: 1px solid #ddd;">
         <div style="font-weight: bold; color: #333; margin-right: 5px;">🔍 Bộ lọc:</div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Từ ngày:</label>
-          <input type="date" id="filterStartDate" class="form-control" style="padding: 5px; font-size: 13px;" onchange="loadRequests()">
+          <input type="date" id="filterStartDate" class="form-control" style="padding: 5px; font-size: 13px;"
+            onchange="loadRequests()">
         </div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Đến ngày:</label>
-          <input type="date" id="filterEndDate" class="form-control" style="padding: 5px; font-size: 13px;" onchange="loadRequests()">
+          <input type="date" id="filterEndDate" class="form-control" style="padding: 5px; font-size: 13px;"
+            onchange="loadRequests()">
         </div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Trạng thái:</label>
-          <select id="filterStatus" class="form-control" style="padding: 5px; font-size: 13px;" onchange="loadRequests()">
+          <select id="filterStatus" class="form-control" style="padding: 5px; font-size: 13px;"
+            onchange="loadRequests()">
             <option value="">-- Tất cả trạng thái --</option>
             <option value="Chờ duyệt">⏳ Chờ duyệt</option>
             <option value="Chờ thanh toán">💳 Chờ thanh toán</option>
@@ -199,7 +405,8 @@
         </div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Bộ phận:</label>
-          <select id="filterDepartment" class="form-control" style="padding: 5px; font-size: 13px;" onchange="loadRequests()">
+          <select id="filterDepartment" class="form-control" style="padding: 5px; font-size: 13px;"
+            onchange="loadRequests()">
             <option value="">-- Tất cả bộ phận --</option>
             <option value="Phòng Kỹ Thuật">Phòng Kỹ Thuật</option>
             <option value="Phòng Kinh Doanh">Phòng Kinh Doanh</option>
@@ -208,9 +415,36 @@
             <option value="Ban Giám Đốc">Ban Giám Đốc</option>
           </select>
         </div>
+        <div>
+          <label style="font-size: 12px; color: #555; display: block;">Loại phiếu:</label>
+          <select id="filterTemplateType" class="form-control" style="padding: 5px; font-size: 13px;"
+            onchange="loadRequests()">
+            <option value="">-- Tất cả loại phiếu --</option>
+            <option value="payment">Phiếu đề nghị thanh toán</option>
+            <option value="advance">Giấy đề nghị thanh toán tạm ứng</option>
+          </select>
+        </div>
         <div style="align-self: flex-end;">
-          <button type="button" onclick="resetFilters()" style="background: #6c757d; color: white; border: none; padding: 7px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">🔄 Đặt lại</button>
-          <button type="button" id="btnExportExcel" onclick="exportRequestsToExcel()" style="padding: 6px 12px; background-color: #1d6f42; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">📊 Xuất Excel</button>
+          <button type="button" onclick="resetFilters()"
+            style="background: #6c757d; color: white; border: none; padding: 7px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">🔄
+            Đặt lại</button>
+          <button type="button" id="btnExportExcel" onclick="exportRequestsToExcel()"
+            style="padding: 6px 12px; background-color: #1d6f42; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">📊
+            Xuất Excel</button>
+          <button type="button" id="btnToggleTrash" onclick="toggleTrashView()"
+            style="display: none; padding: 6px 12px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">🗑️
+            Thùng rác</button>
+          <button type="button" id="btnDriveBackup" onclick="backupToDrive()"
+            style="display: none; padding: 6px 12px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">☁️
+            Sao lưu Drive</button>
+          <button type="button" id="btnDownloadBackup" onclick="downloadJsonBackup()"
+            style="display: none; padding: 6px 12px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">💾
+            Tải JSON</button>
+          <button type="button" id="btnRestoreBackup" onclick="triggerRestoreBackupInput()"
+            style="display: none; padding: 6px 12px; background-color: #fd7e14; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">📥
+            Khôi phục JSON</button>
+          <input type="file" id="restoreBackupFileInput" accept=".json,application/json" style="display: none;"
+            onchange="handleRestoreBackupFile(this)">
         </div>
       </div>
 
@@ -220,14 +454,15 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 10%;">Số phiếu</th>
-              <th style="width: 10%;">Ngày tháng</th>
-              <th style="width: 12%;">Người tạo</th>
-              <th style="width: 18%;">Nội dung</th>
-              <th style="width: 12%;">Số tiền (VNĐ)</th>
-              <th style="width: 18%;">Tiến trình thanh toán</th>
-              <th style="width: 10%;">Kết quả</th>
-              <th style="width: 10%;">Hành động</th>
+              <th style="width: 9%;">Số phiếu</th>
+              <th style="width: 11%;">Loại phiếu</th>
+              <th style="width: 7%;">Ngày tháng</th>
+              <th style="width: 11%;">Người tạo</th>
+              <th style="width: 20%;">Nội dung</th>
+              <th style="width: 9%; text-align: right;">Số tiền (VNĐ)</th>
+              <th style="width: 19%;">Tiến trình thanh toán</th>
+              <th style="width: 8%;">Kết quả</th>
+              <th style="width: 6%;">Hành động</th>
             </tr>
           </thead>
           <tbody id="requestsTableBody"></tbody>
@@ -334,7 +569,8 @@
         </div>
         <button type="submit" style="width: 100%; background-color: #28a745; padding: 10px;">Xác Nhận Đổi</button>
       </form>
-      <div id="pwdMsg" style="margin-top: 10px; display: none; padding: 8px; border-radius: 4px; text-align: center;"></div>
+      <div id="pwdMsg" style="margin-top: 10px; display: none; padding: 8px; border-radius: 4px; text-align: center;">
+      </div>
     </div>
   </div>
 
@@ -347,7 +583,8 @@
         <input type="hidden" id="editUserId">
         <div class="form-group">
           <label for="editUsername">Tên đăng nhập:</label>
-          <input type="text" id="editUsername" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+          <input type="text" id="editUsername"
+            style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
         </div>
         <div class="form-group">
           <label for="editPassword">Mật khẩu mới (Bỏ trống nếu không đổi):</label>
@@ -365,7 +602,8 @@
         </div>
         <div class="form-group">
           <label for="editRole">Chức vụ / Quyền hạn (Role):</label>
-          <select id="editRole" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+          <select id="editRole" class="form-control"
+            style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
             <option value="nhanvien">Nhân viên</option>
             <option value="tbp">Trưởng bộ phận</option>
             <option value="kt_thanhtoan">Kế toán thanh toán</option>
@@ -381,11 +619,14 @@
         </div>
         <div class="form-group">
           <label for="editZaloPhone">Số điện thoại Zalo:</label>
-          <input type="tel" id="editZaloPhone" placeholder="0912345678" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
+          <input type="tel" id="editZaloPhone" placeholder="0912345678"
+            style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px;">
         </div>
-        <button type="submit" style="width: 100%; background-color: #ffc107; color: black; padding: 10px;">Lưu Thay Đổi</button>
+        <button type="submit" style="width: 100%; background-color: #ffc107; color: black; padding: 10px;">Lưu Thay
+          Đổi</button>
       </form>
-      <div id="editUserMsg" style="margin-top: 10px; display: none; padding: 8px; border-radius: 4px; text-align: center;"></div>
+      <div id="editUserMsg"
+        style="margin-top: 10px; display: none; padding: 8px; border-radius: 4px; text-align: center;"></div>
     </div>
   </div>
 
@@ -406,6 +647,38 @@
     let departmentsCache = [];
     let allUsersCache = [];
     let __codeGenSeq = 0;
+
+    function syncDepartmentByUser(lockSelect = true) {
+      const deptSelect = document.getElementById('department');
+      if (!deptSelect) return;
+
+      const activeUser =
+        window.currentUser ||
+        currentUser ||
+        JSON.parse(sessionStorage.getItem('user') || 'null');
+      const userDept = String(activeUser?.department || '').trim();
+
+      if (userDept) {
+        const matchedOpt = Array.from(deptSelect.options).find(
+          (opt) => opt.value.trim().toLowerCase() === userDept.toLowerCase()
+        );
+        if (matchedOpt) {
+          deptSelect.value = matchedOpt.value;
+        } else {
+          const newOpt = document.createElement('option');
+          newOpt.value = userDept;
+          newOpt.textContent = userDept;
+          deptSelect.appendChild(newOpt);
+          deptSelect.value = userDept;
+        }
+
+        if (lockSelect && String(activeUser?.role || '').toLowerCase() !== 'admin') {
+          deptSelect.disabled = true;
+          deptSelect.style.backgroundColor = '#e9ecef';
+        }
+      }
+    }
+
 
     window.logout = function () {
       currentUser = null;
@@ -446,6 +719,7 @@
             });
             if (currentVal) sel.value = currentVal;
           });
+          syncDepartmentByUser(true);
         }
       } catch (err) {
         console.error('Không thể tải danh mục phòng ban:', err);
@@ -454,24 +728,27 @@
 
     // --- HÀM TỰ ĐỘNG SINH SỐ PHIẾU ---
     window.generateRequestCode = async function (departmentName) {
-      let prefix = "PT";
+      let deptCode = "PT";
       const deptLower = (departmentName || "").toLowerCase();
 
-      if (deptLower.includes("hành chính") || deptLower.includes("hc")) prefix = "HC";
-      else if (deptLower.includes("kỹ thuật") || deptLower.includes("kt")) prefix = "KT";
-      else if (deptLower.includes("kế toán") || deptLower.includes("tckt")) prefix = "TCKT";
-      else if (deptLower.includes("kinh doanh") || deptLower.includes("kd")) prefix = "KD";
-      else if (deptLower.includes("ban giám đốc") || deptLower.includes("bgđ") || deptLower.includes("bgd")) prefix = "BGD";
+      if (deptLower.includes("hành chính") || deptLower.includes("hc")) deptCode = "HC";
+      else if (deptLower.includes("kỹ thuật") || deptLower.includes("kt")) deptCode = "KT";
+      else if (deptLower.includes("kế toán") || deptLower.includes("tckt")) deptCode = "TCKT";
+      else if (deptLower.includes("kinh doanh") || deptLower.includes("kd")) deptCode = "KD";
+      else if (deptLower.includes("ban giám đốc") || deptLower.includes("bgđ") || deptLower.includes("bgd")) deptCode = "BGD";
 
       const today = new Date();
       const yyyyMM = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}`;
+      const codePrefix = `${deptCode}-${yyyyMM}-`;
 
       try {
         const baseUrl = String(API_BASE_URL || "").replace(/\/+$/, "");
-        const response = await fetch(`${baseUrl}/api/next-request-code?department=${encodeURIComponent(departmentName || "")}`);
+        const response = await fetch(
+          `${baseUrl}/api/next-request-code?department=${encodeURIComponent(departmentName || "")}`
+        );
         if (response.ok) {
           const data = await response.json();
-          if (data && typeof data.requestCode === "string" && data.requestCode.trim()) {
+          if (data && typeof data.requestCode === "string" && data.requestCode.trim().startsWith(`${deptCode}-`)) {
             return data.requestCode.trim();
           }
         }
@@ -482,11 +759,11 @@
       let max = 0;
       (currentRequests || []).forEach(req => {
         const code = String(req.requestCode || "");
-        if (!code.startsWith(`${prefix}-${yyyyMM}-`)) return;
+        if (!code.startsWith(codePrefix)) return;
         const seq = parseInt(code.split("-").pop(), 10);
         if (!isNaN(seq)) max = Math.max(max, seq);
       });
-      return `${prefix}-${yyyyMM}-${String(max + 1).padStart(2, "0")}`;
+      return `${codePrefix}${String(max + 1).padStart(2, "0")}`;
     };
 
     // --- HÀM GÁN SỐ PHIẾU VÀO Ô INPUT (CÓ AWAIT ĐỂ KHÔNG BAO GIỜ RA [object Promise]) ---
@@ -562,22 +839,22 @@
       return ketQua.charAt(0).toUpperCase() + ketQua.slice(1) + " đồng chẵn.";
     };
 
-      // --- QUẢN LÝ DÒNG CHI TIẾT ---
-      window.addRow = function (data = {}) {
-        const tbody = document.getElementById('detailRows');
-        if (!tbody) return;
-        const tr = document.createElement('tr');
+    // --- QUẢN LÝ DÒNG CHI TIẾT ---
+    window.addRow = function (data = {}) {
+      const tbody = document.getElementById('detailRows');
+      if (!tbody) return;
+      const tr = document.createElement('tr');
 
-        const todayStr = new Date().toISOString().split('T')[0];
-        const docNo = data.docNo || '';
-        const docDate = data.docDate ? data.docDate.split('T')[0] : todayStr;
-        const desc = data.desc || '';
-        const amount = data.amount !== undefined ? data.amount : '';
+      const todayStr = new Date().toISOString().split('T')[0];
+      const docNo = data.docNo || '';
+      const docDate = data.docDate ? data.docDate.split('T')[0] : todayStr;
+      const desc = data.desc || '';
+      const amount = data.amount !== undefined ? data.amount : '';
 
-        const rowFiles = (data.attachments && data.attachments.length > 0) ? data.attachments : [];
-        tr.dataset.filesJson = JSON.stringify(rowFiles);
+      const rowFiles = (data.attachments && data.attachments.length > 0) ? data.attachments : [];
+      tr.dataset.filesJson = JSON.stringify(rowFiles);
 
-        tr.innerHTML = `
+      tr.innerHTML = `
           <td><input type="text" class="row-docNo" placeholder="Số CT..." value="${docNo}" required></td>
           <td><input type="date" class="row-docDate" value="${docDate}" required></td>
           <td><input type="text" class="row-desc" placeholder="Nội dung chi tiết..." value="${desc}" required></td>
@@ -591,25 +868,25 @@
           </td>
           <td style="text-align: center;"><button type="button" onclick="removeRow(this)" style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;">×</button></td>
         `;
-        tbody.appendChild(tr);
+      tbody.appendChild(tr);
 
-        updateRowFilesUI(tr, rowFiles);
-        calculateTotal();
-      };
+      updateRowFilesUI(tr, rowFiles);
+      calculateTotal();
+    };
 
-function updateRowFilesUI(tr, filesArray) {
-  const nameDiv = tr.querySelector('.row-file-names');
-  if (!nameDiv) return;
+    function updateRowFilesUI(tr, filesArray) {
+      const nameDiv = tr.querySelector('.row-file-names');
+      if (!nameDiv) return;
 
-  if (!filesArray || filesArray.length === 0) {
-    nameDiv.innerHTML = '<span style="color: #888; font-style: italic; font-size: 11px;">Không có file</span>';
-    return;
-  }
+      if (!filesArray || filesArray.length === 0) {
+        nameDiv.innerHTML = '<span style="color: #888; font-style: italic; font-size: 11px;">Không có file</span>';
+        return;
+      }
 
-  nameDiv.innerHTML = filesArray.map((f, index) => {
-    const safeTitle = String(f.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    const safeLabel = String(f.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    return `
+      nameDiv.innerHTML = filesArray.map((f, index) => {
+        const safeTitle = String(f.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const safeLabel = String(f.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        return `
       <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 2px; background: #f1f5f9; padding: 2px 5px; border-radius: 3px;">
         <a href="javascript:void(0);" data-file-index="${index}" onclick="openRowFilePreview(this, ${index})" style="color: #0d6efd; text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;" title="Bấm để xem: ${safeTitle}">
           📎 ${safeLabel}
@@ -617,125 +894,125 @@ function updateRowFilesUI(tr, filesArray) {
         <button type="button" onclick="removeRowFile(this, ${index})" style="background: none; border: none; color: #dc3545; font-weight: bold; cursor: pointer; padding: 0 3px; font-size: 12px;" title="Xóa file này">×</button>
       </div>
     `;
-  }).join('');
+      }).join('');
 
-  tr._rowFiles = filesArray;
-}
-
-window.openRowFilePreview = function (el, index) {
-  const tr = el.closest('tr');
-  let list = Array.isArray(tr?._rowFiles) ? tr._rowFiles : [];
-
-  if (!list.length && tr?.dataset?.filesJson) {
-    try {
-      list = JSON.parse(tr.dataset.filesJson) || [];
-    } catch (e) {
-      list = [];
+      tr._rowFiles = filesArray;
     }
-  }
 
-  if (!list.length) return;
+    window.openRowFilePreview = function (el, index) {
+      const tr = el.closest('tr');
+      let list = Array.isArray(tr?._rowFiles) ? tr._rowFiles : [];
 
-  const targetIndex = Math.max(0, Math.min(Number(index) || 0, list.length - 1));
-  const rowKey = (tr && (tr.dataset?.rowId || tr.id))
-    ? String(tr.dataset.rowId || tr.id)
-    : String(tr && typeof tr.rowIndex === 'number' ? tr.rowIndex : 0);
+      if (!list.length && tr?.dataset?.filesJson) {
+        try {
+          list = JSON.parse(tr.dataset.filesJson) || [];
+        } catch (e) {
+          list = [];
+        }
+      }
 
-  const normalizedList = list.map((item) => {
-    const cachedUrl = (!item.data && typeof getSessionPreview === 'function')
-      ? (getSessionPreview('any', rowKey, item.name) || getSessionPreview('any', '0', item.name) || '')
-      : '';
-    return {
-      ...item,
-      data: item.data || cachedUrl,
-      url: item.url || item.data || cachedUrl
+      if (!list.length) return;
+
+      const targetIndex = Math.max(0, Math.min(Number(index) || 0, list.length - 1));
+      const rowKey = (tr && (tr.dataset?.rowId || tr.id))
+        ? String(tr.dataset.rowId || tr.id)
+        : String(tr && typeof tr.rowIndex === 'number' ? tr.rowIndex : 0);
+
+      const normalizedList = list.map((item) => {
+        const cachedUrl = (!item.data && typeof getSessionPreview === 'function')
+          ? (getSessionPreview('any', rowKey, item.name) || getSessionPreview('any', '0', item.name) || '')
+          : '';
+        return {
+          ...item,
+          data: item.data || cachedUrl,
+          url: item.url || item.data || cachedUrl
+        };
+      });
+
+      if (typeof openFilePreview === 'function') {
+        openFilePreview(normalizedList, targetIndex);
+      }
     };
-  });
 
-  if (typeof openFilePreview === 'function') {
-    openFilePreview(normalizedList, targetIndex);
-  }
-};
+    function normalizeDriveUploadResponse(data, fallbackName = '', fallbackMime = '') {
+      const rawItems = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.files)
+          ? data.files
+          : Array.isArray(data?.items)
+            ? data.items
+            : data?.file
+              ? [data.file]
+              : data
+                ? [data]
+                : [];
 
-function normalizeDriveUploadResponse(data, fallbackName = '', fallbackMime = '') {
-  const rawItems = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.files)
-      ? data.files
-      : Array.isArray(data?.items)
-        ? data.items
-        : data?.file
-          ? [data.file]
-          : data
-            ? [data]
-            : [];
+      return rawItems
+        .map((item) => {
+          const tempFileName =
+            item?.tempFileName ||
+            item?.storedName ||
+            item?.filename ||
+            item?.fileNameOnServer ||
+            item?.savedName ||
+            '';
+          const originalName =
+            item?.originalName ||
+            item?.fileName ||
+            item?.name ||
+            fallbackName ||
+            tempFileName;
+          const mimeType =
+            item?.mimeType ||
+            item?.mimetype ||
+            item?.type ||
+            fallbackMime ||
+            'application/octet-stream';
+          const tempPath = item?.path || item?.filePath || '';
 
-  return rawItems
-    .map((item) => {
-      const tempFileName =
-        item?.tempFileName ||
-        item?.storedName ||
-        item?.filename ||
-        item?.fileNameOnServer ||
-        item?.savedName ||
-        '';
-      const originalName =
-        item?.originalName ||
-        item?.fileName ||
-        item?.name ||
-        fallbackName ||
-        tempFileName;
-      const mimeType =
-        item?.mimeType ||
-        item?.mimetype ||
-        item?.type ||
-        fallbackMime ||
-        'application/octet-stream';
-      const tempPath = item?.path || item?.filePath || '';
+          if (!tempFileName && !tempPath) return null;
 
-      if (!tempFileName && !tempPath) return null;
-
-      return {
-        originalName,
-        tempFileName,
-        tempPath,
-        mimeType,
-        size: Number(item?.size || 0) || 0
-      };
-    })
-    .filter(Boolean);
-}
-
-window.pendingDriveItems = Array.isArray(window.pendingDriveItems)
-  ? window.pendingDriveItems
-  : [];
-
-function addPendingDriveItems(newItems) {
-  if (!Array.isArray(newItems) || newItems.length === 0) return;
-
-  const queue = window.pendingDriveItems;
-  for (const item of newItems) {
-    const exists = queue.some(
-      (x) =>
-        (x.tempFileName && item.tempFileName && x.tempFileName === item.tempFileName) ||
-        (x.tempPath && item.tempPath && x.tempPath === item.tempPath) ||
-        (
-          !x.tempFileName &&
-          !item.tempFileName &&
-          !x.tempPath &&
-          !item.tempPath &&
-          x.originalName &&
-          item.originalName &&
-          x.originalName === item.originalName &&
-          x.size === item.size
-        )
-    );
-    if (!exists) {
-      queue.push(item);
+          return {
+            originalName,
+            tempFileName,
+            tempPath,
+            mimeType,
+            size: Number(item?.size || 0) || 0
+          };
+        })
+        .filter(Boolean);
     }
-  }
-}
-      window.handleRowFiles = function (input) {
+
+    window.pendingDriveItems = Array.isArray(window.pendingDriveItems)
+      ? window.pendingDriveItems
+      : [];
+
+    function addPendingDriveItems(newItems) {
+      if (!Array.isArray(newItems) || newItems.length === 0) return;
+
+      const queue = window.pendingDriveItems;
+      for (const item of newItems) {
+        const exists = queue.some(
+          (x) =>
+            (x.tempFileName && item.tempFileName && x.tempFileName === item.tempFileName) ||
+            (x.tempPath && item.tempPath && x.tempPath === item.tempPath) ||
+            (
+              !x.tempFileName &&
+              !item.tempFileName &&
+              !x.tempPath &&
+              !item.tempPath &&
+              x.originalName &&
+              item.originalName &&
+              x.originalName === item.originalName &&
+              x.size === item.size
+            )
+        );
+        if (!exists) {
+          queue.push(item);
+        }
+      }
+    }
+    window.handleRowFiles = function (input) {
       const tr = input.closest('tr');
       const files = input.files;
       if (!files || files.length === 0 || !tr) return;
@@ -765,17 +1042,17 @@ function addPendingDriveItems(newItems) {
         const combinedFiles = [...existingFiles, ...newlyLoadedFiles];
         tr.dataset.filesJson = JSON.stringify(combinedFiles);
         updateRowFilesUI(tr, combinedFiles);
-window.sessionPreviewCache = window.sessionPreviewCache || new Map();
-      const rowKey = (tr && (tr.dataset?.rowId || tr.id))
-        ? String(tr.dataset.rowId || tr.id)
-        : String(tr && typeof tr.rowIndex === 'number' ? tr.rowIndex : 0);
+        window.sessionPreviewCache = window.sessionPreviewCache || new Map();
+        const rowKey = (tr && (tr.dataset?.rowId || tr.id))
+          ? String(tr.dataset.rowId || tr.id)
+          : String(tr && typeof tr.rowIndex === 'number' ? tr.rowIndex : 0);
 
-      newlyLoadedFiles.forEach((f) => {
-        if (f && f.name && f.data) {
-          setSessionPreview('any', rowKey, f.name, f.data);
-          setSessionPreview('any', '0', f.name, f.data);
-        }
-      });
+        newlyLoadedFiles.forEach((f) => {
+          if (f && f.name && f.data) {
+            setSessionPreview('any', rowKey, f.name, f.data);
+            setSessionPreview('any', '0', f.name, f.data);
+          }
+        });
         if (typeof addPendingDriveItems === 'function') {
           const driveItems = newlyLoadedFiles.map(f => ({
             originalName: f.name,
@@ -792,44 +1069,44 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
       });
     };
 
-      window.removeRowFile = function (btn, fileIndex) {
-        const tr = btn.closest('tr');
-        if (!tr) return;
+    window.removeRowFile = function (btn, fileIndex) {
+      const tr = btn.closest('tr');
+      if (!tr) return;
 
-        let existingFiles = [];
-        try {
-          if (tr.dataset.filesJson) existingFiles = JSON.parse(tr.dataset.filesJson);
-        } catch (e) {
-          existingFiles = [];
-        }
+      let existingFiles = [];
+      try {
+        if (tr.dataset.filesJson) existingFiles = JSON.parse(tr.dataset.filesJson);
+      } catch (e) {
+        existingFiles = [];
+      }
 
-        existingFiles.splice(fileIndex, 1);
-        tr.dataset.filesJson = JSON.stringify(existingFiles);
-        updateRowFilesUI(tr, existingFiles);
-      };
+      existingFiles.splice(fileIndex, 1);
+      tr.dataset.filesJson = JSON.stringify(existingFiles);
+      updateRowFilesUI(tr, existingFiles);
+    };
 
-      window.removeRow = function (btn) {
-        const row = btn.closest('tr');
-        if (document.querySelectorAll('#detailRows tr').length > 1) {
-          row.remove();
-          calculateTotal();
-        } else {
-          alert('Phiếu phải có ít nhất một khoản mục chi phí!');
-        }
-      };
+    window.removeRow = function (btn) {
+      const row = btn.closest('tr');
+      if (document.querySelectorAll('#detailRows tr').length > 1) {
+        row.remove();
+        calculateTotal();
+      } else {
+        alert('Phiếu phải có ít nhất một khoản mục chi phí!');
+      }
+    };
 
-      window.calculateTotal = function () {
-        const amountInputs = document.querySelectorAll('.row-amount');
-        let total = 0;
-        amountInputs.forEach(input => { total += parseFloat(input.value) || 0; });
-        const lblTotal = document.getElementById('lblTotalAmount');
-        const lblWords = document.getElementById('lblAmountInWords');
-        if (lblTotal) lblTotal.innerText = total.toLocaleString('vi-VN');
-        if (lblWords) lblWords.innerText = numberToWords(total);
-      };
+    window.calculateTotal = function () {
+      const amountInputs = document.querySelectorAll('.row-amount');
+      let total = 0;
+      amountInputs.forEach(input => { total += parseFloat(input.value) || 0; });
+      const lblTotal = document.getElementById('lblTotalAmount');
+      const lblWords = document.getElementById('lblAmountInWords');
+      if (lblTotal) lblTotal.innerText = total.toLocaleString('vi-VN');
+      if (lblWords) lblWords.innerText = numberToWords(total);
+    };
 
-           
-      window.resetFormToCreateMode = function () {
+
+    window.resetFormToCreateMode = function () {
       document.getElementById('editingRequestId').value = '';
       document.getElementById('formTitleText').innerText = 'Tạo Phiếu Đề Xuất Thanh Toán';
       document.getElementById('btnSubmitForm').innerText = 'Gửi Phiếu Đề Xuất Thanh Toán';
@@ -848,6 +1125,7 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
       const tbody = document.getElementById('detailRows');
       if (tbody) tbody.innerHTML = '';
       addRow();
+      syncDepartmentByUser(true);
 
       const deptSelect = document.getElementById('department');
       const codeInput = document.getElementById('requestCode');
@@ -859,17 +1137,17 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
       }
     };
 
-      window.resetFilters = function () {
-        const startEl = document.getElementById('filterStartDate');
-        const endEl = document.getElementById('filterEndDate');
-        const statusEl = document.getElementById('filterStatus');
-        const deptEl = document.getElementById('filterDepartment');
-        if (startEl) startEl.value = '';
-        if (endEl) endEl.value = '';
-        if (statusEl) statusEl.value = '';
-        if (deptEl) deptEl.value = '';
-        loadRequests();
-      };
+    window.resetFilters = function () {
+      const startEl = document.getElementById('filterStartDate');
+      const endEl = document.getElementById('filterEndDate');
+      const statusEl = document.getElementById('filterStatus');
+      const deptEl = document.getElementById('filterDepartment');
+      if (startEl) startEl.value = '';
+      if (endEl) endEl.value = '';
+      if (statusEl) statusEl.value = '';
+      if (deptEl) deptEl.value = '';
+      loadRequests();
+    };
 
     // --- TẢI DANH SÁCH PHIẾU ---
     window.loadRequests = async function () {
@@ -889,19 +1167,30 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
           startDate,
           endDate,
           status: statusFilter,
-          departmentFilter: deptFilter
+          departmentFilter: deptFilter,
+          onlyDeleted: window.isTrashView ? 'true' : 'false'
         });
 
         const response = await fetch(`${API_BASE_URL}/api/requests?${queryParams}`);
         const data = await response.json();
         currentRequests = Array.isArray(data) ? data : (data.requests || data.data || []);
+        const templateTypeFilter = document.getElementById('filterTemplateType')?.value || '';
+        if (templateTypeFilter) {
+          currentRequests = currentRequests.filter((r) => {
+            const titleLower = String(r?.title || '').toLowerCase();
+            const isAdv =
+              titleLower.includes('thanh toán tạm ứng') ||
+              titleLower.includes('giấy đề nghị thanh toán tạm ứng');
+            return templateTypeFilter === 'advance' ? isAdv : !isAdv;
+          });
+        }
         window.allRequests = currentRequests;
 
         tableBody.innerHTML = '';
 
         if (!currentRequests || currentRequests.length === 0) {
           window.allRequests = [];
-          tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
           return;
         }
 
@@ -1005,9 +1294,7 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
           const isWaitingGD = !isRejected && rawStatus.includes('4. Chờ Giám đốc');
 
           let canApprove = false;
-          if (roleValue === 'admin') {
-            canApprove = true;
-          } else if (roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
+          if (roleValue !== 'admin' && roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
             if (isWaitingTBP && roleValue === 'tbp') canApprove = true;
             else if (isWaitingKTTT && (roleValue === 'kt_thanhtoan' || roleValue.includes('thanhtoan'))) canApprove = true;
             else if (isWaitingKTT && (roleValue === 'ktt' || roleValue.includes('truong'))) canApprove = true;
@@ -1016,36 +1303,65 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
           }
 
           let actionButtonsHTML = '';
-          if (canApprove) {
+          if (roleValue === 'admin') {
+            if (window.isTrashView) {
+              actionButtonsHTML = `
+      <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+        <button type="button" class="btn btn-sm" onclick="restoreRequest('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Khôi phục">♻️ Khôi phục</button>
+        <button type="button" class="btn btn-sm" onclick="hardDeleteRequest('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Xóa hẳn">🗑️ Xóa hẳn</button>
+      </div>
+    `;
+            } else {
+              actionButtonsHTML = `
+      <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+        <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
+        <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
+      </div>
+    `;
+            }
+          } else if (canApprove) {
             actionButtonsHTML = `
-              <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-                <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Duyệt">✅ Duyệt</button>
-                <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Từ chối">❌ Từ chối</button>
-                <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #0dcaf0; color: #000; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="In phiếu">🖨️ In</button>
-              </div>
-            `;
-          } else if ((roleValue === 'nhanvien' || roleValue === 'nhan_vien' || roleValue === 'admin') && isWaitingTBP) {
+    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+      <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Duyệt">✅ Duyệt</button>
+      <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Từ chối">❌ Từ chối</button>
+      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #0dcaf0; color: #000; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="In phiếu">🖨️ In</button>
+    </div>
+  `;
+          } else if ((roleValue === 'nhanvien' || roleValue === 'nhan_vien') && isWaitingTBP) {
             actionButtonsHTML = `
-              <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-                <button type="button" class="btn btn-sm" onclick="editRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>
-                <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
-                <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
-              </div>
-            `;
+    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+      <button type="button" class="btn btn-sm" onclick="editRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>
+      <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
+      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
+    </div>
+  `;
           } else {
             actionButtonsHTML = `
-              <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-                <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
-              </div>
-            `;
+    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
+    </div>
+  `;
           }
 
           const tr = document.createElement('tr');
+          const isAdvanceSlip = String(req.title || '').toLowerCase().startsWith('thanh toán tạm ứng');
+          const slipTypeBadge = isAdvanceSlip
+            ? '<span style="background:#e0f2fe; color:#0369a1; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Thanh toán tạm ứng</span>'
+            : '<span style="background:#f1f5f9; color:#334155; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Đề nghị thanh toán</span>';
+          const creatorNameRaw = String(req.createdBy || '').trim();
+          const escapedCreator = creatorNameRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const rawTitle = String(req.title || '').trim();
+          const displayTitle = creatorNameRaw
+            ? rawTitle
+              .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
+              .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
+            : rawTitle;
           tr.innerHTML = `
             <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${maPhieuHienThi}</td>
+            <td style="text-align: center;">${slipTypeBadge}</td>
             <td style="text-align: center;">${ngayTao}</td>
             <td>${req.createdBy || ''}</td>
-            <td>${req.title || ''}</td>
+            <td>${displayTitle}</td>
             <td style="text-align: right;">${req.amount ? Number(req.amount).toLocaleString('vi-VN') : '0'}</td>
             <td style="width: auto; white-space: nowrap;">${stepsHTML}</td>
             <td style="text-align: center;">
@@ -1093,13 +1409,13 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
 
     // --- XEM CHI TIẾT VÀ DUYỆT PHIẾU MODAL ---
     window.showDetailModal = function (id) {
-  const req = currentRequests.find(r => (r._id === id) || (r.id === id));
-  if (!req) return;
+      const req = currentRequests.find(r => (r._id === id) || (r.id === id));
+      if (!req) return;
 
-  const activeUser = currentUser || JSON.parse(sessionStorage.getItem('user') || '{}');
-  const userRole = (activeUser.role || '').toLowerCase();
-  const statusStr = String(req.status || '');
-  const statusLower = statusStr.toLowerCase();
+      const activeUser = currentUser || JSON.parse(sessionStorage.getItem('user') || '{}');
+      const userRole = (activeUser.role || '').toLowerCase();
+      const statusStr = String(req.status || '');
+      const statusLower = statusStr.toLowerCase();
 
       let detailsRowsHTML = '';
       const listDetails = req.details || req.items || req.lines || [];
@@ -1257,69 +1573,69 @@ window.sessionPreviewCache = window.sessionPreviewCache || new Map();
       }
     };
 
-// --- XỬ LÝ PHÊ DUYỆT / TỪ CHỐI ---
-window.handleApproveAction = async function (id, action = 'approve') {
-  const actionName = (action === 'approve') ? 'DUYỆT' : 'TỪ CHỐI';
-  const commentInput = document.getElementById('approvalCommentInput');
-  const userComment = commentInput ? commentInput.value.trim() : '';
+    // --- XỬ LÝ PHÊ DUYỆT / TỪ CHỐI ---
+    window.handleApproveAction = async function (id, action = 'approve') {
+      const actionName = (action === 'approve') ? 'DUYỆT' : 'TỪ CHỐI';
+      const commentInput = document.getElementById('approvalCommentInput');
+      const userComment = commentInput ? commentInput.value.trim() : '';
 
-  if (action === 'reject' && !userComment) {
-    alert('Vui lòng nhập lý do từ chối vào ô ý kiến trước khi bấm Từ chối phiếu!');
-    if (commentInput) commentInput.focus();
-    return;
-  }
+      if (action === 'reject' && !userComment) {
+        alert('Vui lòng nhập lý do từ chối vào ô ý kiến trước khi bấm Từ chối phiếu!');
+        if (commentInput) commentInput.focus();
+        return;
+      }
 
-  if (!confirm(`Bạn có chắc chắn muốn ${actionName} phiếu thanh toán này không?`)) {
-    return;
-  }
+      if (!confirm(`Bạn có chắc chắn muốn ${actionName} phiếu thanh toán này không?`)) {
+        return;
+      }
 
-  const rawSessionUser = sessionStorage.getItem('user') || sessionStorage.getItem('currentUser');
-  const rawLocalUser = localStorage.getItem('user') || localStorage.getItem('currentUser');
+      const rawSessionUser = sessionStorage.getItem('user') || sessionStorage.getItem('currentUser');
+      const rawLocalUser = localStorage.getItem('user') || localStorage.getItem('currentUser');
 
-  let activeUser = {};
-  try {
-    activeUser = JSON.parse(rawSessionUser || rawLocalUser || '{}') || {};
-  } catch (e) {
-    activeUser = {};
-  }
+      let activeUser = {};
+      try {
+        activeUser = JSON.parse(rawSessionUser || rawLocalUser || '{}') || {};
+      } catch (e) {
+        activeUser = {};
+      }
 
-  if (rawSessionUser && rawSessionUser !== rawLocalUser) {
-    localStorage.setItem('user', rawSessionUser);
-  }
+      if (rawSessionUser && rawSessionUser !== rawLocalUser) {
+        localStorage.setItem('user', rawSessionUser);
+      }
 
-  const resolvedRole = activeUser.role || activeUser.userRole || '';
-  const resolvedDepartment = activeUser.department || activeUser.dept || activeUser.phongBan || '';
-  const resolvedName = activeUser.fullName || activeUser.name || activeUser.username || '';
-  const resolvedUserId = activeUser._id || activeUser.id || '';
+      const resolvedRole = activeUser.role || activeUser.userRole || '';
+      const resolvedDepartment = activeUser.department || activeUser.dept || activeUser.phongBan || '';
+      const resolvedName = activeUser.fullName || activeUser.name || activeUser.username || '';
+      const resolvedUserId = activeUser._id || activeUser.id || '';
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/requests/${id}/approve`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action,
-        comment: userComment,
-        userRole: resolvedRole,
-        role: resolvedRole,
-        department: resolvedDepartment,
-        userName: resolvedName,
-        userId: resolvedUserId
-      })
-    });
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/requests/${id}/approve`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            comment: userComment,
+            userRole: resolvedRole,
+            role: resolvedRole,
+            department: resolvedDepartment,
+            userName: resolvedName,
+            userId: resolvedUserId
+          })
+        });
 
-    const result = await response.json();
-    if (response.ok) {
-      alert(`Thực hiện ${actionName} thành công!`);
-      closeDetailModal();
-      loadRequests();
-    } else {
-      alert('Lỗi: ' + (result.error || result.message || 'Không thể thực hiện phê duyệt'));
-    }
-  } catch (err) {
-    console.error('Lỗi kết nối:', err);
-    alert('Không thể kết nối đến máy chủ server!');
-  }
-};
+        const result = await response.json();
+        if (response.ok) {
+          alert(`Thực hiện ${actionName} thành công!`);
+          closeDetailModal();
+          loadRequests();
+        } else {
+          alert('Lỗi: ' + (result.error || result.message || 'Không thể thực hiện phê duyệt'));
+        }
+      } catch (err) {
+        console.error('Lỗi kết nối:', err);
+        alert('Không thể kết nối đến máy chủ server!');
+      }
+    };
 
     // --- SỬA PHIẾU ---
     window.editRequest = function (id) {
@@ -1381,219 +1697,252 @@ window.handleApproveAction = async function (id, action = 'approve') {
     };
 
     // --- HÀM IN PHIẾU ---
-window.printRequest = function (id) {
-  const req = currentRequests.find(
-    (r) =>
-      (r._id && r._id.toString() === String(id)) ||
-      (r.id && r.id.toString() === String(id))
-  );
-  if (!req) {
-    alert('Không tìm thấy thông tin phiếu để in!');
-    return;
-  }
+    window.printRequest = async function (id) {
+      const req = currentRequests.find(
+        (r) =>
+          (r._id && r._id.toString() === String(id)) ||
+          (r.id && r.id.toString() === String(id))
+      );
+      if (!req) {
+        alert('Không tìm thấy thông tin phiếu để in!');
+        return;
+      }
 
-  let detailsRowsHTML = '';
-  const listDetails = req.details || req.items || req.lines || [];
-  if (Array.isArray(listDetails) && listDetails.length > 0) {
-    listDetails.forEach((item, idx) => {
-      const ngayCT = item.docDate ? String(item.docDate).split('T')[0] : '';
-      detailsRowsHTML += `<tr>
+      let detailsRowsHTML = '';
+      const listDetails = req.details || req.items || req.lines || [];
+      if (Array.isArray(listDetails) && listDetails.length > 0) {
+        listDetails.forEach((item, idx) => {
+          const ngayCT = item.docDate ? String(item.docDate).split('T')[0] : '';
+          detailsRowsHTML += `<tr>
         <td style="border: 1px solid #000; padding: 6px; text-align: center;">${item.docNo || (idx + 1)}</td>
         <td style="border: 1px solid #000; padding: 6px; text-align: center;">${ngayCT}</td>
         <td style="border: 1px solid #000; padding: 6px;">${item.desc || ''}</td>
         <td style="border: 1px solid #000; padding: 6px; text-align: right;">${Number(item.amount || 0).toLocaleString('vi-VN')}</td>
         <td style="border: 1px solid #000; padding: 6px; text-align: center;">${item.note || ''}</td>
       </tr>`;
-    });
-  }
+        });
+      }
 
-  const submittedRaw = req.submittedAt || req.createdAt || '';
-  const submittedDate = submittedRaw ? String(submittedRaw).split('T')[0] : '';
-  const createdBy = req.createdBy || 'Nhân viên';
-  const department = req.department || '';
-  const title = req.title || '';
-  const supplierName = req.supplierName || '';
-  const bankAccount = req.bankAccount || '';
-  const totalAmount = Number(req.amount || 0).toLocaleString('vi-VN');
-  const amountInWords = typeof numberToWords === 'function' ? numberToWords(req.amount) : 'Không đồng.';
-  const maPhieuHienThi = req.requestCode || req.code || req.soPhieu || req.requestNo || req.maPhieu || '';
+      const submittedRaw = req.submittedAt || req.createdAt || '';
+      const submittedDate = submittedRaw ? String(submittedRaw).split('T')[0] : '';
+      const createdBy = req.createdBy || 'Nhân viên';
+      const department = req.department || '';
+      const title = req.title || '';
+      const supplierName = req.supplierName || '';
+      const bankAccount = req.bankAccount || '';
+      const totalAmount = Number(req.amount || 0).toLocaleString('vi-VN');
+      const amountInWords = typeof numberToWords === 'function' ? numberToWords(req.amount) : 'Không đồng.';
+      const maPhieuHienThi = req.requestCode || req.code || req.soPhieu || req.requestNo || req.maPhieu || '';
 
-  const rawStatus = String(req.status || '');
-  const statusLower = rawStatus.toLowerCase();
-  const isRejected = statusLower.includes('từ chối');
-  const isCompleted =
-    !isRejected &&
-    (statusLower.includes('hoàn tất') ||
-      statusLower.includes('đã thanh toán') ||
-      rawStatus.includes('5.'));
-  const isKyThuat =
-    String(department).toLowerCase().includes('kỹ thuật') ||
-    String(department).toLowerCase().includes('ky thuat');
+      const rawStatus = String(req.status || '');
+      const statusLower = rawStatus.toLowerCase();
+      const isRejected = statusLower.includes('từ chối');
+      const isCompleted =
+        !isRejected &&
+        (statusLower.includes('hoàn tất') ||
+          statusLower.includes('đã thanh toán') ||
+          rawStatus.includes('5.'));
+      const isKyThuat =
+        String(department).toLowerCase().includes('kỹ thuật') ||
+        String(department).toLowerCase().includes('ky thuat');
 
-  const formatDateTimeVN = (val) => {
-    if (!val) return '';
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return String(val);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const hh = String(d.getHours()).padStart(2, '0');
-    const min = String(d.getMinutes()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
-  };
+      const formatDateTimeVN = (val) => {
+        if (!val) return '';
+        const d = new Date(val);
+        if (Number.isNaN(d.getTime())) return String(val);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+      };
 
-  // Tìm mốc thời gian từ mảng lịch sử duyệt nếu backend có lưu
-  const historyList = Array.isArray(req.approvalHistory)
-    ? req.approvalHistory
-    : Array.isArray(req.history)
-      ? req.history
-      : Array.isArray(req.logs)
-        ? req.logs
-        : [];
+      // Tìm mốc thời gian từ mảng lịch sử duyệt nếu backend có lưu
+      const historyList = Array.isArray(req.approvalHistory)
+        ? req.approvalHistory
+        : Array.isArray(req.history)
+          ? req.history
+          : Array.isArray(req.logs)
+            ? req.logs
+            : [];
 
-  const findHistoryTime = (keywords) => {
-    const matched = historyList.find((h) => {
-      const text = `${h.step || ''} ${h.role || ''} ${h.roleName || ''} ${h.action || ''} ${h.status || ''}`.toLowerCase();
-      return keywords.some((k) => text.includes(k));
-    });
-    return matched ? (matched.time || matched.timestamp || matched.approvedAt || matched.createdAt || matched.date || '') : '';
-  };
+      const findHistoryTime = (keywords) => {
+        const matched = historyList.find((h) => {
+          const text = `${h.step || ''} ${h.role || ''} ${h.roleName || ''} ${h.action || ''} ${h.status || ''}`.toLowerCase();
+          return keywords.some((k) => text.includes(k));
+        });
+        return matched ? (matched.time || matched.timestamp || matched.approvedAt || matched.createdAt || matched.date || '') : '';
+      };
 
-  const t1Time = formatDateTimeVN(submittedRaw);
-  const t2Time = formatDateTimeVN(
-    req.tbpApprovedAt || req.tbpAt || req.approvedAtTBP || findHistoryTime(['tbp', 'trưởng bộ phận', 'truong_bo_phan'])
-  );
-  const t3Time = formatDateTimeVN(
-    req.ktApprovedAt || req.ktThanhToanAt || req.paidDate || findHistoryTime(['kt thanh toán', 'kt_thanhtoan', 'thanhtoan'])
-  );
-  const t4Time = formatDateTimeVN(
-    req.kttApprovedAt || req.kttAt || req.approvedAtKTT || findHistoryTime(['kế toán trưởng', 'ktt', 'kt_truong'])
-  );
-  const t5Time = formatDateTimeVN(
-    req.pgdApprovedAt || req.pgdAt || req.approvedAtPGD || findHistoryTime(['pgd', 'phó giám đốc', 'pgd_sx'])
-  );
-  const t6Time = formatDateTimeVN(
-    req.gdApprovedAt || req.gdAt || req.approvedAtGD || req.completedAt || findHistoryTime(['giám đốc', 'giam_doc'])
-  );
+      const t1Time = formatDateTimeVN(submittedRaw);
+      const t2Time = formatDateTimeVN(
+        req.tbpApprovedAt || req.tbpAt || req.approvedAtTBP || findHistoryTime(['tbp', 'trưởng bộ phận', 'truong_bo_phan'])
+      );
+      const t3Time = formatDateTimeVN(
+        req.ktApprovedAt || req.ktThanhToanAt || req.paidDate || findHistoryTime(['kt thanh toán', 'kt_thanhtoan', 'thanhtoan'])
+      );
+      const t4Time = formatDateTimeVN(
+        req.kttApprovedAt || req.kttAt || req.approvedAtKTT || findHistoryTime(['kế toán trưởng', 'ktt', 'kt_truong'])
+      );
+      const t5Time = formatDateTimeVN(
+        req.pgdApprovedAt || req.pgdAt || req.approvedAtPGD || findHistoryTime(['pgd', 'phó giám đốc', 'pgd_sx'])
+      );
+      const t6Time = formatDateTimeVN(
+        req.gdApprovedAt || req.gdAt || req.approvedAtGD || req.completedAt || findHistoryTime(['giám đốc', 'giam_doc'])
+      );
 
-  // Xác định cấp độ bước đã duyệt (khớp với logic hiển thị danh sách ngoài bảng)
-  let approvedLevel = 0;
-  if (isCompleted) {
-    approvedLevel = 5;
-  } else if (rawStatus.includes('4. Chờ Giám đốc')) {
-    approvedLevel = isKyThuat ? 4 : 3;
-  } else if (rawStatus.includes('4. Chờ Phó GĐ')) {
-    approvedLevel = 3;
-  } else if (rawStatus.includes('3. Chờ Kế toán trưởng')) {
-    approvedLevel = 2;
-  } else if (rawStatus.includes('2. Chờ KT Thanh toán')) {
-    approvedLevel = 1;
-  } else if (isRejected) {
-    if (statusLower.includes('giám đốc') || statusLower.includes('giam_doc')) approvedLevel = isKyThuat ? 4 : 3;
-    else if (statusLower.includes('phó giám đốc') || statusLower.includes('pgd')) approvedLevel = 3;
-    else if (statusLower.includes('kế toán trưởng') || statusLower.includes('ktt')) approvedLevel = 2;
-    else if (statusLower.includes('kế toán thanh toán') || statusLower.includes('kt thanh toán')) approvedLevel = 1;
-    else approvedLevel = 0;
-  }
+      // Xác định cấp độ bước đã duyệt (khớp với logic hiển thị danh sách ngoài bảng)
+      let approvedLevel = 0;
+      if (isCompleted) {
+        approvedLevel = 5;
+      } else if (rawStatus.includes('4. Chờ Giám đốc')) {
+        approvedLevel = isKyThuat ? 4 : 3;
+      } else if (rawStatus.includes('4. Chờ Phó GĐ')) {
+        approvedLevel = 3;
+      } else if (rawStatus.includes('3. Chờ Kế toán trưởng')) {
+        approvedLevel = 2;
+      } else if (rawStatus.includes('2. Chờ KT Thanh toán')) {
+        approvedLevel = 1;
+      } else if (isRejected) {
+        if (statusLower.includes('giám đốc') || statusLower.includes('giam_doc')) approvedLevel = isKyThuat ? 4 : 3;
+        else if (statusLower.includes('phó giám đốc') || statusLower.includes('pgd')) approvedLevel = 3;
+        else if (statusLower.includes('kế toán trưởng') || statusLower.includes('ktt')) approvedLevel = 2;
+        else if (statusLower.includes('kế toán thanh toán') || statusLower.includes('kt thanh toán')) approvedLevel = 1;
+        else approvedLevel = 0;
+      }
 
-  // Xác định bước bị từ chối (nếu có)
-  let rejectedStep = '';
-  if (isRejected) {
-    if (statusLower.includes('giám đốc') || statusLower.includes('giam_doc')) rejectedStep = 'gd';
-    else if (statusLower.includes('phó giám đốc') || statusLower.includes('pgd')) rejectedStep = 'pgd';
-    else if (statusLower.includes('kế toán trưởng') || statusLower.includes('ktt')) rejectedStep = 'ktt';
-    else if (statusLower.includes('kế toán thanh toán') || statusLower.includes('kt thanh toán')) rejectedStep = 'kt';
-    else rejectedStep = 'tbp';
-  }
+      // Xác định bước bị từ chối (nếu có)
+      let rejectedStep = '';
+      if (isRejected) {
+        if (statusLower.includes('giám đốc') || statusLower.includes('giam_doc')) rejectedStep = 'gd';
+        else if (statusLower.includes('phó giám đốc') || statusLower.includes('pgd')) rejectedStep = 'pgd';
+        else if (statusLower.includes('kế toán trưởng') || statusLower.includes('ktt')) rejectedStep = 'ktt';
+        else if (statusLower.includes('kế toán thanh toán') || statusLower.includes('kt thanh toán')) rejectedStep = 'kt';
+        else rejectedStep = 'tbp';
+      }
 
-  const usersList = typeof allUsersCache !== 'undefined' && Array.isArray(allUsersCache) ? allUsersCache : [];
+      if ((!Array.isArray(allUsersCache) || allUsersCache.length === 0) && (!Array.isArray(window.allUsersCache) || window.allUsersCache.length === 0)) {
+        try {
+          const resUsers = await fetch(`${API_BASE_URL}/api/users`);
+          if (resUsers.ok) {
+            const fetched = await resUsers.json();
+            if (Array.isArray(fetched)) {
+              allUsersCache = fetched;
+              window.allUsersCache = fetched;
+            }
+          }
+        } catch (e) {
+          console.error('Lỗi tải danh sách user khi in:', e);
+        }
+      }
 
-  let foundTBP = usersList.find((u) => {
-    const roleStr = String(u.role || '').toLowerCase();
-    const uDept = String(u.department || '').toLowerCase();
-    const reqDept = String(department).toLowerCase();
-    const isTbp = roleStr === 'tbp' || roleStr === 'truong_bo_phan';
-    const deptMatch = uDept && reqDept && (uDept.includes(reqDept) || reqDept.includes(uDept));
-    return isTbp && deptMatch;
-  });
+      const usersList =
+        typeof allUsersCache !== 'undefined' && Array.isArray(allUsersCache)
+          ? allUsersCache
+          : Array.isArray(window.allUsersCache)
+            ? window.allUsersCache
+            : [];
 
-  if (!foundTBP) {
-    foundTBP = usersList.find((u) => {
-      const roleStr = String(u.role || '').toLowerCase();
-      return roleStr === 'tbp' || roleStr === 'truong_bo_phan';
-    });
-  }
+      // 1. Tìm user người lập phiếu theo createdBy (username hoặc fullName)
+      const creatorKey = String(createdBy || '').trim().toLowerCase();
+      const creatorUser = usersList.find(
+        (u) =>
+          String(u.username || '').trim().toLowerCase() === creatorKey ||
+          String(u.fullName || '').trim().toLowerCase() === creatorKey
+      );
 
-  const foundKT = usersList.find((u) => String(u.role || '').toLowerCase().includes('kt_thanhtoan') || String(u.role || '').toLowerCase().includes('thanhtoan'));
-  const foundKTT = usersList.find((u) => String(u.role || '').toLowerCase().includes('kt_truong') || String(u.role || '').toLowerCase().includes('ktt'));
-  const foundPGD = usersList.find((u) => String(u.role || '').toLowerCase().includes('pgd_sx') || String(u.role || '').toLowerCase().includes('phó') || String(u.role || '').toLowerCase().includes('pgdsx'));
-  const foundGD = usersList.find((u) => String(u.role || '').toLowerCase().includes('giam_doc') || String(u.role || '').toLowerCase().includes('giamdoc'));
+      // 2. Tra cứu Trưởng bộ phận theo username của cấp quản lý trực tiếp (managerId)
+      const directManagerUsername = String(creatorUser?.managerId || '').trim().toLowerCase();
+      const foundTBP = directManagerUsername
+        ? usersList.find(
+          (u) => String(u.username || '').trim().toLowerCase() === directManagerUsername
+        )
+        : null;
 
-  const nameNV = createdBy;
-  const nameTBP = req.tbpApproverName || req.tbpName || (foundTBP ? foundTBP.fullName : (isKyThuat ? 'Nguyễn Đăng Thành' : 'Hoàng Thanh Bình'));
-  const nameKT = foundKT ? foundKT.fullName : 'Nguyễn Thị Lệ Thuần';
-  const nameKTT = foundKTT ? foundKTT.fullName : 'Phạm Văn Tuấn';
-  const namePGD = foundPGD ? foundPGD.fullName : 'Đỗ Công Thịnh';
-  const nameGD = foundGD ? foundGD.fullName : 'Vũ Quang Sáng';
+      // 3. Các cấp phê duyệt còn lại tra cứu theo role phân quyền
+      const foundKT = usersList.find((u) => {
+        const r = String(u.role || '').toLowerCase();
+        return r.includes('kt_thanhtoan') || r.includes('thanhtoan');
+      });
+      const foundKTT = usersList.find((u) => {
+        const r = String(u.role || '').toLowerCase();
+        return r.includes('kt_truong') || r.includes('ktt');
+      });
+      const foundPGD = usersList.find((u) => {
+        const r = String(u.role || '').toLowerCase();
+        return r.includes('pgd_sx') || r.includes('pgdsx') || r.includes('pho_giam_doc') || r === 'pgd';
+      });
+      const foundGD = usersList.find((u) => {
+        const r = String(u.role || '').toLowerCase();
+        return r.includes('giam_doc') || r.includes('giamdoc');
+      });
 
-  const renderSignHtml = ({ approved, rejected, labelApproved, labelPending, timeStr }) => {
-    if (rejected) {
-      return `<span style="color:#dc3545; font-weight:bold;">❌ Từ chối</span>${timeStr ? `<br><span style="font-size:10px; color:#555;">${timeStr}</span>` : ''}`;
-    }
-    if (approved) {
-      return `✅ ${labelApproved}${timeStr ? `<br><span style="font-size:10px; color:#555;">${timeStr}</span>` : ''}`;
-    }
-    return `<span style="color:#888; font-style:italic;">${labelPending}</span>`;
-  };
+      const nameNV = createdBy || '';
+      const nameTBP = req.tbpApproverName || req.tbpName || foundTBP?.fullName || '';
+      const nameKT = req.ktApproverName || foundKT?.fullName || '';
+      const nameKTT = req.kttApproverName || foundKTT?.fullName || '';
+      const namePGD = req.pgdApproverName || foundPGD?.fullName || '';
+      const nameGD = req.gdApproverName || foundGD?.fullName || '';
 
-  const s1Sign = renderSignHtml({
-    approved: true,
-    rejected: false,
-    labelApproved: 'Đã lập',
-    labelPending: 'Chờ lập',
-    timeStr: t1Time
-  });
+      const renderSignHtml = ({ approved, rejected, labelApproved, labelPending, timeStr }) => {
+        if (rejected) {
+          return `<span style="color:#dc3545; font-weight:bold;">❌ Từ chối</span>${timeStr ? `<br><span style="font-size:10px; color:#555;">${timeStr}</span>` : ''}`;
+        }
+        if (approved) {
+          return `✅ ${labelApproved}${timeStr ? `<br><span style="font-size:10px; color:#555;">${timeStr}</span>` : ''}`;
+        }
+        return `<span style="color:#888; font-style:italic;">${labelPending}</span>`;
+      };
 
-  const s2Sign = renderSignHtml({
-    approved: approvedLevel >= 1 && rejectedStep !== 'tbp',
-    rejected: rejectedStep === 'tbp',
-    labelApproved: 'Đã duyệt',
-    labelPending: 'Chờ duyệt',
-    timeStr: t2Time
-  });
+      const s1Sign = renderSignHtml({
+        approved: true,
+        rejected: false,
+        labelApproved: 'Đã lập',
+        labelPending: 'Chờ lập',
+        timeStr: t1Time
+      });
 
-  const s3Sign = renderSignHtml({
-    approved: (approvedLevel >= 2 || req.paidStatus === 'Đã thanh toán') && rejectedStep !== 'kt',
-    rejected: rejectedStep === 'kt',
-    labelApproved: 'Đã kiểm tra',
-    labelPending: 'Chờ kiểm tra',
-    timeStr: t3Time
-  });
+      const s2Sign = renderSignHtml({
+        approved: approvedLevel >= 1 && rejectedStep !== 'tbp',
+        rejected: rejectedStep === 'tbp',
+        labelApproved: 'Đã duyệt',
+        labelPending: 'Chờ duyệt',
+        timeStr: t2Time
+      });
 
-  const s4Sign = renderSignHtml({
-    approved: approvedLevel >= 3 && rejectedStep !== 'ktt',
-    rejected: rejectedStep === 'ktt',
-    labelApproved: 'Đã duyệt',
-    labelPending: 'Chờ duyệt',
-    timeStr: t4Time
-  });
+      const s3Sign = renderSignHtml({
+        approved: (approvedLevel >= 2 || req.paidStatus === 'Đã thanh toán') && rejectedStep !== 'kt',
+        rejected: rejectedStep === 'kt',
+        labelApproved: 'Đã kiểm tra',
+        labelPending: 'Chờ kiểm tra',
+        timeStr: t3Time
+      });
 
-  const s5Sign = renderSignHtml({
-    approved: approvedLevel >= 4 && rejectedStep !== 'pgd',
-    rejected: rejectedStep === 'pgd',
-    labelApproved: 'Đã duyệt',
-    labelPending: 'Chờ duyệt',
-    timeStr: t5Time
-  });
-  const s6Sign = renderSignHtml({
-    approved: approvedLevel >= 5 && rejectedStep !== 'gd',
-    rejected: rejectedStep === 'gd',
-    labelApproved: 'Đã duyệt',
-    labelPending: 'Chờ duyệt',
-    timeStr: t6Time
-});
-  
-  let footerSignaturesHTML = `
+      const s4Sign = renderSignHtml({
+        approved: approvedLevel >= 3 && rejectedStep !== 'ktt',
+        rejected: rejectedStep === 'ktt',
+        labelApproved: 'Đã duyệt',
+        labelPending: 'Chờ duyệt',
+        timeStr: t4Time
+      });
+
+      const s5Sign = renderSignHtml({
+        approved: approvedLevel >= 4 && rejectedStep !== 'pgd',
+        rejected: rejectedStep === 'pgd',
+        labelApproved: 'Đã duyệt',
+        labelPending: 'Chờ duyệt',
+        timeStr: t5Time
+      });
+      const s6Sign = renderSignHtml({
+        approved: approvedLevel >= 5 && rejectedStep !== 'gd',
+        rejected: rejectedStep === 'gd',
+        labelApproved: 'Đã duyệt',
+        labelPending: 'Chờ duyệt',
+        timeStr: t6Time
+      });
+
+      let footerSignaturesHTML = `
     <div>
       <div class="signature-title">Người lập phiếu</div>
       <div style="font-size: 10px;">(Ký, ghi rõ họ tên)</div>
@@ -1616,16 +1965,16 @@ window.printRequest = function (id) {
     </div>
   `;
 
-  if (isKyThuat) {
-    footerSignaturesHTML += `
+      if (isKyThuat) {
+        footerSignaturesHTML += `
       <div>
         <div class="signature-title">Phó Giám Đốc</div>
         <div style="font-size: 10px;">(Ký, ghi rõ họ tên)</div>
         <div class="signature-status"><b style="font-size: 11px;">${namePGD}</b><br>${s5Sign}</div>
       </div>
     `;
-  }
-  footerSignaturesHTML += `
+      }
+      footerSignaturesHTML += `
   <div>
     <div class="signature-title">Giám Đốc</div>
     <div style="font-size: 10px;">(Ký, đóng dấu)</div>
@@ -1633,7 +1982,7 @@ window.printRequest = function (id) {
   </div>
 `;
 
-  const htmlContent = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>In Phiếu</title>
+      const htmlContent = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>In Phiếu</title>
     <style>
       body { font-family: "Times New Roman", Times, serif; font-size: 13px; margin: 25px; color: #000; }
       .company-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; margin-bottom: 5px; }
@@ -1677,12 +2026,12 @@ window.printRequest = function (id) {
     <script>window.onload = function() { window.print(); window.close(); };<\/script>
   </body></html>`;
 
-  const printWindow = window.open('', '_blank');
-  if (printWindow) {
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-  }
-};
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(htmlContent);
+        printWindow.document.close();
+      }
+    };
 
     // --- QUẢN LÝ NHÂN SỰ (ADMIN) ---
     async function loadUsersList() {
@@ -1690,6 +2039,7 @@ window.printRequest = function (id) {
         const response = await fetch(`${API_BASE_URL}/api/users`);
         const users = await response.json();
         allUsersCache = users;
+        window.allUsersCache = users;
         const userTableBody = document.getElementById('userTableBody');
         if (!userTableBody) return;
 
@@ -1834,7 +2184,7 @@ window.printRequest = function (id) {
       }
     };
 
-// --- XEM FILE ĐÍNH KÈM ---
+    // --- XEM FILE ĐÍNH KÈM ---
     let currentModalFiles = [];
     let currentFileIndex = 0;
 
@@ -1850,34 +2200,34 @@ window.printRequest = function (id) {
       return (matchD && matchD[1]) || (matchId && matchId[1]) || '';
     }
     window.sessionPreviewCache = window.sessionPreviewCache || new Map();
-const sessionPreviewCache = window.sessionPreviewCache;
+    const sessionPreviewCache = window.sessionPreviewCache;
 
-function buildPreviewCacheKey(scopeKey, rowIndex, fileName) {
-  const safeScope = String(scopeKey || 'draft').trim();
-  const safeRow = rowIndex === undefined || rowIndex === null ? '0' : String(rowIndex);
-  const safeName = String(fileName || '').trim().toLowerCase();
-  return `${safeScope}::${safeRow}::${safeName}`;
-}
+    function buildPreviewCacheKey(scopeKey, rowIndex, fileName) {
+      const safeScope = String(scopeKey || 'draft').trim();
+      const safeRow = rowIndex === undefined || rowIndex === null ? '0' : String(rowIndex);
+      const safeName = String(fileName || '').trim().toLowerCase();
+      return `${safeScope}::${safeRow}::${safeName}`;
+    }
 
-function setSessionPreview(scopeKey, rowIndex, fileName, dataUrl) {
-  if (!dataUrl || typeof dataUrl !== 'string') return;
-  if (!dataUrl.startsWith('data:') && !dataUrl.startsWith('blob:')) return;
-  const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
-  sessionPreviewCache.set(key, {
-    dataUrl,
-    updatedAt: Date.now()
-  });
-}
+    function setSessionPreview(scopeKey, rowIndex, fileName, dataUrl) {
+      if (!dataUrl || typeof dataUrl !== 'string') return;
+      if (!dataUrl.startsWith('data:') && !dataUrl.startsWith('blob:')) return;
+      const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
+      sessionPreviewCache.set(key, {
+        dataUrl,
+        updatedAt: Date.now()
+      });
+    }
 
-function getSessionPreview(scopeKey, rowIndex, fileName) {
-  const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
-  const item = sessionPreviewCache.get(key);
-  return item ? item.dataUrl : '';
-}
-function removeSessionPreview(scopeKey, rowIndex, fileName) {
-  const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
-  sessionPreviewCache.delete(key);
-}  
+    function getSessionPreview(scopeKey, rowIndex, fileName) {
+      const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
+      const item = sessionPreviewCache.get(key);
+      return item ? item.dataUrl : '';
+    }
+    function removeSessionPreview(scopeKey, rowIndex, fileName) {
+      const key = buildPreviewCacheKey(scopeKey, rowIndex, fileName);
+      sessionPreviewCache.delete(key);
+    }
     function getAttachmentDisplayUrl(file, mode = 'view') {
       if (!file || typeof file !== 'object') return '';
 
@@ -1979,8 +2329,8 @@ function removeSessionPreview(scopeKey, rowIndex, fileName) {
           tabsContainer.innerHTML = '';
         }
       }
-     
-if (img) {
+
+      if (img) {
         img.style.display = 'none';
         img.removeAttribute('src');
         img.onerror = null;
@@ -2171,18 +2521,32 @@ if (img) {
         if (currentUser.role === 'admin') {
           document.getElementById('adminNavTab').classList.remove('hidden');
           document.body.classList.add('role-admin');
+          const btnTrash = document.getElementById('btnToggleTrash');
+          if (btnTrash) btnTrash.style.display = 'inline-block';
+          ['btnDriveBackup', 'btnDownloadBackup', 'btnRestoreBackup'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'inline-block';
+          });
         } else {
           document.getElementById('adminNavTab').classList.add('hidden');
           document.body.classList.remove('role-admin');
+          const btnTrash = document.getElementById('btnToggleTrash');
+          if (btnTrash) btnTrash.style.display = 'none';
+          ['btnDriveBackup', 'btnDownloadBackup', 'btnRestoreBackup'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+          });
         }
 
         if (currentUser.role === 'nhanvien' || currentUser.role === 'admin') {
           const createContainer = document.getElementById('createFormContainer');
           if (createContainer) createContainer.classList.remove('hidden');
           resetFormToCreateMode();
+          syncDepartmentByUser(true);
         }
 
         loadRequests();
+        loadUsersList();
       }
 
       const loginForm = document.getElementById('loginForm');
@@ -2408,18 +2772,18 @@ if (img) {
 
           const allAttachments = [...currentEditingAttachments];
           const payload = {
-        requestCode: document.getElementById('requestCode').value,
-        title: document.getElementById('title').value,
-        amount: amountVal,
-        costType: document.getElementById('costType').value,
-        department: document.getElementById('department').value,
-        supplierName: document.getElementById('supplierName').value,
-        bankAccount: document.getElementById('bankAccount').value,
-        details,
-        attachments: allAttachments,
-        createdBy: currentUser.fullName,
-        driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : []
-      };
+            requestCode: document.getElementById('requestCode').value,
+            title: document.getElementById('title').value,
+            amount: amountVal,
+            costType: document.getElementById('costType').value,
+            department: document.getElementById('department').value,
+            supplierName: document.getElementById('supplierName').value,
+            bankAccount: document.getElementById('bankAccount').value,
+            details,
+            attachments: allAttachments,
+            createdBy: currentUser.fullName,
+            driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : []
+          };
 
           try {
             let url = `${API_BASE_URL}/api/requests`;
@@ -2457,26 +2821,191 @@ if (img) {
         };
       }
     });
+    window.isTrashView = false;
+
+    window.toggleTrashView = function () {
+      window.isTrashView = !window.isTrashView;
+      const btn = document.getElementById('btnToggleTrash');
+      if (btn) {
+        btn.style.backgroundColor = window.isTrashView ? '#dc3545' : '#6c757d';
+        btn.innerText = window.isTrashView ? '⬅️ Quay lại danh sách' : '🗑️ Thùng rác';
+      }
+      if (typeof window.loadRequests === 'function') {
+        window.loadRequests();
+      }
+    };
+    window.backupToDrive = async function () {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/backup/drive`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok) {
+          alert('✅ ' + (data.message || 'Đã sao lưu lên Google Drive thành công!'));
+        } else {
+          alert('❌ Lỗi: ' + (data.error || 'Không thể sao lưu lên Drive'));
+        }
+      } catch (err) {
+        console.error('Lỗi sao lưu Drive:', err);
+        alert('Không thể kết nối đến máy chủ server!');
+      }
+    };
+
+    window.downloadJsonBackup = async function () {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/requests?role=admin`);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.requests || data.data || []);
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+
+        const payload = {
+          schemaVersion: 1,
+          backupType: 'manual',
+          exportedAt: now.toISOString(),
+          exportedBy: currentUser?.username || 'admin',
+          total: list.length,
+          requests: list
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: 'application/json;charset=utf-8'
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup-phieu-manual-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error('Lỗi tải file backup:', err);
+        alert('Không thể xuất file sao lưu JSON!');
+      }
+    };
+
+    window.triggerRestoreBackupInput = function () {
+      const input = document.getElementById('restoreBackupFileInput');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    };
+
+    window.handleRestoreBackupFile = async function (input) {
+      const file = input?.files?.[0];
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : parsed?.requests;
+
+        if (!Array.isArray(list) || list.length === 0) {
+          alert('File JSON không chứa danh sách phiếu hợp lệ!');
+          return;
+        }
+
+        if (!confirm(`Khôi phục ${list.length} phiếu từ file "${file.name}" lên cơ sở dữ liệu? Các phiếu trùng _id sẽ được cập nhật lại.`)) {
+          return;
+        }
+
+        const res = await fetch(`${API_BASE_URL}/api/requests/restore-backup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requests: list })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          alert(`✅ ${data.message || 'Khôi phục thành công!'} (Cập nhật: ${data.matched || 0}, Thêm mới: ${(data.upserted || 0) + (data.inserted || 0)})`);
+          if (typeof window.loadRequests === 'function') {
+            await window.loadRequests();
+          }
+        } else {
+          alert('❌ Lỗi: ' + (data.error || 'Không thể khôi phục từ file sao lưu'));
+        }
+      } catch (err) {
+        console.error('Lỗi đọc/khôi phục file JSON:', err);
+        alert('File không đúng định dạng JSON hoặc xảy ra lỗi khi khôi phục!');
+      }
+    };
+
+    window.restoreRequest = async function (id) {
+      if (!id) return;
+      if (!confirm('Khôi phục phiếu này về danh sách hoạt động?')) return;
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/requests/${id}/restore`, {
+          method: 'PUT'
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert(data.message || 'Khôi phục phiếu thành công!');
+          if (typeof window.loadRequests === 'function') {
+            await window.loadRequests();
+          }
+        } else {
+          alert('Lỗi: ' + (data.error || 'Không thể khôi phục phiếu'));
+        }
+      } catch (err) {
+        console.error('Lỗi khôi phục phiếu:', err);
+        alert('Không thể kết nối đến máy chủ server!');
+      }
+    };
+    window.hardDeleteRequest = async function (id) {
+      if (!id) return;
+      if (!confirm('Xóa hẳn phiếu này khỏi MongoDB? Hành động này KHÔNG thể khôi phục!')) return;
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/requests/${id}?hard=true`, {
+          method: 'DELETE'
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert(data.message || 'Đã xóa hẳn phiếu khỏi hệ thống!');
+          if (typeof window.loadRequests === 'function') {
+            await window.loadRequests();
+          }
+        } else {
+          alert('Lỗi: ' + (data.error || 'Không thể xóa hẳn phiếu'));
+        }
+      } catch (err) {
+        console.error('Lỗi xóa hẳn phiếu:', err);
+        alert('Không thể kết nối đến máy chủ server!');
+      }
+    };
   </script>
+  <script src="./advance-settlement.js"></script>
 
   <!-- Modal Xem File Chuyên Nghiệp -->
-  <div id="filePreviewModal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; font-family: Arial, sans-serif;">
-    <div style="background: #1e1e1e; width: 90%; height: 90%; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
-      <div style="padding: 12px 20px; background: #2d2d2d; color: white; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444;">
+  <div id="filePreviewModal"
+    style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; font-family: Arial, sans-serif;">
+    <div
+      style="background: #1e1e1e; width: 90%; height: 90%; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
+      <div
+        style="padding: 12px 20px; background: #2d2d2d; color: white; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444;">
         <div style="display: flex; align-items: center; gap: 15px;">
-          <span id="previewModalTitle" style="font-weight: bold; font-size: 14px; color: #fff;">📄 Xem tài liệu đính kèm</span>
+          <span id="previewModalTitle" style="font-weight: bold; font-size: 14px; color: #fff;">📄 Xem tài liệu đính
+            kèm</span>
           <div id="modalFilesTabs" style="display: flex; gap: 8px;"></div>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-          <a id="modalDownloadBtn" href="#" download="" style="background: #0d6efd; color: white; padding: 6px 14px; border-radius: 4px; text-decoration: none; font-size: 12px; font-weight: bold;">📥 Tải về máy</a>
-          <button type="button" onclick="closeFilePreviewModal()" style="background: #dc3545; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">✕ Đóng</button>
+          <a id="modalDownloadBtn" href="#" download=""
+            style="background: #0d6efd; color: white; padding: 6px 14px; border-radius: 4px; text-decoration: none; font-size: 12px; font-weight: bold;">📥
+            Tải về máy</a>
+          <button type="button" onclick="closeFilePreviewModal()"
+            style="background: #dc3545; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">✕
+            Đóng</button>
         </div>
       </div>
-      <div style="flex: 1; background: #262626; display: flex; justify-content: center; align-items: center; overflow: auto; position: relative; padding: 20px;">
-        <iframe id="previewIframe" style="width: 100%; height: 100%; border: none; background: white; display: none; border-radius: 4px;"></iframe>
-        <img id="previewImage" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none;" />
+      <div
+        style="flex: 1; background: #262626; display: flex; justify-content: center; align-items: center; overflow: auto; position: relative; padding: 20px;">
+        <iframe id="previewIframe"
+          style="width: 100%; height: 100%; border: none; background: white; display: none; border-radius: 4px;"></iframe>
+        <img id="previewImage"
+          style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none;" />
       </div>
     </div>
   </div>
 </body>
+
 </html>
