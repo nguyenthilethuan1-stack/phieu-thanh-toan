@@ -288,7 +288,7 @@
     <!-- TAB 1: QUẢN LÝ PHIẾU THANH TOÁN -->
     <div id="tabContentRequests">
       <div class="container" id="createFormContainer">
-        <h2 id="formTitleText">Tạo Phiếu Đề Xuất Thanh Toán</h2>
+        <h2 id="formTitleText">Tạo Phiếu Đề Xuất Tạm ứng/Thanh Toán</h2>
         <form id="paymentForm">
           <input type="hidden" id="editingRequestId" value="">
           <div style="display: flex; gap: 15px;">
@@ -1110,8 +1110,8 @@
 
     window.resetFormToCreateMode = function () {
       document.getElementById('editingRequestId').value = '';
-      document.getElementById('formTitleText').innerText = 'Tạo Phiếu Đề Xuất Thanh Toán';
-      document.getElementById('btnSubmitForm').innerText = 'Gửi Phiếu Đề Xuất Thanh Toán';
+      document.getElementById('formTitleText').innerText = 'Tạo Phiếu Đề Xuất Tạm ứng/Thanh Toán';
+      document.getElementById('btnSubmitForm').innerText = 'Gửi Phiếu Đề Xuất Tạm ứng/Thanh Toán';
       document.getElementById('btnSubmitForm').style.backgroundColor = '#28a745';
       document.getElementById('btnSubmitForm').style.color = 'white';
       document.getElementById('btnCancelEdit').classList.add('hidden');
