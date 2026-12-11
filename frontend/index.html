@@ -1112,6 +1112,12 @@
       document.getElementById('editingRequestId').value = '';
       document.getElementById('formTitleText').innerText = 'Tạo Phiếu Đề Xuất Tạm ứng/Thanh Toán';
       document.getElementById('btnSubmitForm').innerText = 'Gửi Phiếu Đề Xuất Tạm ứng/Thanh Toán';
+      const resetSubmitBtn = document.getElementById('btnSubmitForm');
+      if (resetSubmitBtn) {
+        resetSubmitBtn.disabled = false;
+        resetSubmitBtn.style.opacity = '1';
+        resetSubmitBtn.style.cursor = 'pointer';
+      }
       document.getElementById('btnSubmitForm').style.backgroundColor = '#28a745';
       document.getElementById('btnSubmitForm').style.color = 'white';
       document.getElementById('btnCancelEdit').classList.add('hidden');
