@@ -2788,6 +2788,17 @@
           };
 
           try {
+            const submitBtn = document.getElementById('btnSubmitForm');
+            const originalBtnText = submitBtn ? submitBtn.innerText : '';
+            const originalBtnBg = submitBtn ? submitBtn.style.backgroundColor : '';
+            const originalBtnColor = submitBtn ? submitBtn.style.color : '';
+
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.style.opacity = '0.55';
+              submitBtn.style.cursor = 'not-allowed';
+              submitBtn.innerText = '⏳ Đang gửi phiếu...';
+            }
             let url = `${API_BASE_URL}/api/requests`;
             let method = 'POST';
             if (editingId) {
@@ -2819,6 +2830,16 @@
             }
           } catch (err) {
             console.error('Lỗi gửi phiếu:', err);
+          }
+          finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.style.opacity = '1';
+              submitBtn.style.cursor = 'pointer';
+              submitBtn.innerText = originalBtnText || 'Gửi Phiếu Đề Xuất Tạm ứng/Thanh Toán';
+              if (originalBtnBg) submitBtn.style.backgroundColor = originalBtnBg;
+              if (originalBtnColor) submitBtn.style.color = originalBtnColor;
+            }
           }
         };
       }
