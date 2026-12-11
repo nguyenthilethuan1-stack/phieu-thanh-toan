@@ -852,7 +852,7 @@
     switcherDiv.innerHTML = `
       <label for="templateTypeSelect" style="margin: 0; color: #0f172a;">Chọn biểu mẫu:</label>
       <select id="templateTypeSelect" style="max-width: 340px; padding: 7px 10px; font-weight: bold;">
-        <option value="payment">Phiếu đề nghị thanh toán</option>
+        <option value="payment">Phiếu đề nghị tạm ứng/thanh toán</option>
         <option value="advance">Giấy đề nghị thanh toán tạm ứng</option>
       </select>
     `;
