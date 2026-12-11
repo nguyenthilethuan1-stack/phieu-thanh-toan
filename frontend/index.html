@@ -1311,22 +1311,20 @@
           }
 
           let actionButtonsHTML = '';
-          if (roleValue === 'admin') {
-            if (window.isTrashView) {
-              actionButtonsHTML = `
-      <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-        <button type="button" class="btn btn-sm" onclick="restoreRequest('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Khôi phục">♻️ Khôi phục</button>
-        <button type="button" class="btn btn-sm" onclick="hardDeleteRequest('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Xóa hẳn">🗑️ Xóa hẳn</button>
-      </div>
-    `;
-            } else {
-              actionButtonsHTML = `
-      <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-        <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
-        <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
-      </div>
-    `;
-            }
+          if (window.isTrashView) {
+            actionButtonsHTML = `
+    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+      <button type="button" class="btn btn-sm" onclick="restoreRequest('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Khôi phục">♻️ Khôi phục</button>
+      <button type="button" class="btn btn-sm" onclick="hardDeleteRequest('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Xóa hẳn">🗑️ Xóa hẳn</button>
+    </div>
+  `;
+          } else if (roleValue === 'admin') {
+            actionButtonsHTML = `
+    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
+      <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
+      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
+    </div>
+  `;
           } else if (canApprove) {
             actionButtonsHTML = `
     <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
@@ -2526,11 +2524,14 @@
         document.getElementById('userFullName').innerText = currentUser.fullName || '';
         document.getElementById('userRoleBadge').innerText = `Chức vụ: ${(currentUser.role || '').toUpperCase()}`;
 
-        if (currentUser.role === 'admin') {
+        const roleLower = String(currentUser.role || '').toLowerCase();
+        const canUseTrash = roleLower === 'admin' || roleLower === 'nhanvien' || roleLower === 'nhan_vien';
+        const btnTrash = document.getElementById('btnToggleTrash');
+        if (btnTrash) btnTrash.style.display = canUseTrash ? 'inline-block' : 'none';
+
+        if (roleLower === 'admin') {
           document.getElementById('adminNavTab').classList.remove('hidden');
           document.body.classList.add('role-admin');
-          const btnTrash = document.getElementById('btnToggleTrash');
-          if (btnTrash) btnTrash.style.display = 'inline-block';
           ['btnDriveBackup', 'btnDownloadBackup', 'btnRestoreBackup'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.style.display = 'inline-block';
@@ -2538,8 +2539,6 @@
         } else {
           document.getElementById('adminNavTab').classList.add('hidden');
           document.body.classList.remove('role-admin');
-          const btnTrash = document.getElementById('btnToggleTrash');
-          if (btnTrash) btnTrash.style.display = 'none';
           ['btnDriveBackup', 'btnDownloadBackup', 'btnRestoreBackup'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.style.display = 'none';
