@@ -1641,6 +1641,7 @@
         localStorage.setItem('user', rawSessionUser);
       }
 
+      const resolvedUsername = activeUser.username || '';
       const resolvedRole = activeUser.role || activeUser.userRole || '';
       const resolvedDepartment = activeUser.department || activeUser.dept || activeUser.phongBan || '';
       const resolvedName = activeUser.fullName || activeUser.name || activeUser.username || '';
@@ -1653,6 +1654,7 @@
           body: JSON.stringify({
             action,
             comment: userComment,
+            username: resolvedUsername,
             userRole: resolvedRole,
             role: resolvedRole,
             department: resolvedDepartment,

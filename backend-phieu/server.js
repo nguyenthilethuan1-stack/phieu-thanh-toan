@@ -838,7 +838,7 @@ app.get('/api/next-request-code', async (req, res) => {
 app.put('/api/requests/:id/approve', async (req, res) => {
   try {
     const { id } = req.params;
-    const { action, comment, userRole } = req.body;
+    const { action, comment, userRole, username, userName } = req.body;
     const reqDoc = await PaymentRequest.findById(id);
     if (!reqDoc) {
       return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
@@ -848,11 +848,30 @@ app.put('/api/requests/:id/approve', async (req, res) => {
     let currentStatus = reqDoc.status || '';
     let isKyThuat = (reqDoc.department || '').toLowerCase().includes('kỹ thuật');
     const roleNorm = String(userRole || req.body.role || '').trim().toLowerCase();
+    const approverUsername = String(username || userName || '').trim().toLowerCase();
+
+    const creatorKey = String(reqDoc.createdBy || '').trim();
+    const escapedCreatorKey = creatorKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const creatorUser = creatorKey
+      ? await User.findOne({
+        $or: [
+          { username: new RegExp(`^${escapedCreatorKey}$`, 'i') },
+          { fullName: new RegExp(`^${escapedCreatorKey}$`, 'i') }
+        ]
+      }).select('managerId username fullName').lean()
+      : null;
+
+    const managerUsername = String(creatorUser?.managerId || '').trim().toLowerCase();
+    const isDirectManager = Boolean(
+      approverUsername &&
+      managerUsername &&
+      approverUsername === managerUsername
+    );
 
     if (action === 'approve') {
       // Kiểm tra nghiêm ngặt phân quyền tuần tự chống vượt cấp
       if (currentStatus.includes('1. Chờ Trưởng Bộ phận') || !currentStatus) {
-        if (roleNorm && roleNorm !== 'tbp' && roleNorm !== 'admin') {
+        if (roleNorm !== 'admin' && roleNorm !== 'tbp' && !isDirectManager) {
           return res.status(400).json({ error: 'Phiếu chưa được Trưởng Bộ phận duyệt, bạn không có quyền duyệt bước này!' });
         }
         reqDoc.status = '2. Chờ KT Thanh toán';
@@ -888,7 +907,7 @@ app.put('/api/requests/:id/approve', async (req, res) => {
       if (comment) reqDoc.comment = comment;
     } else if (action === 'reject') {
       // Nhận diện chức vụ người từ chối để lưu trạng thái minh bạch
-      let roleTitle = 'Người duyệt';
+      let roleTitle = isDirectManager ? 'Cấp quản lý' : 'Người duyệt';
       if (roleNorm === 'tbp' || roleNorm.includes('truong_bo_phan')) roleTitle = 'Trưởng Bộ Phận';
       else if (roleNorm === 'kt_thanhtoan' || roleNorm.includes('thanhtoan')) roleTitle = 'Kế Toán Thanh Toán';
       else if (roleNorm === 'ktt' || roleNorm === 'kt_truong' || roleNorm.includes('ke_toan_truong')) roleTitle = 'Kế Toán Trưởng';
