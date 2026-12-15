@@ -1158,6 +1158,28 @@
     };
 
     // --- TẢI DANH SÁCH PHIẾU ---
+    function isDirectManagerOfRequest(req, activeUser) {
+      const currentUsername = String(activeUser?.username || '').trim().toLowerCase();
+      if (!currentUsername) return false;
+
+      const creatorKey = String(req?.createdBy || req?.createdByUsername || '').trim().toLowerCase();
+      if (!creatorKey) return false;
+
+      const usersList = Array.isArray(allUsersCache) && allUsersCache.length > 0
+        ? allUsersCache
+        : (Array.isArray(window.allUsersCache) ? window.allUsersCache : []);
+
+      const creatorUser = usersList.find((u) =>
+        String(u.username || '').trim().toLowerCase() === creatorKey ||
+        String(u.fullName || '').trim().toLowerCase() === creatorKey
+      );
+
+      const managerKey = String(
+        creatorUser?.managerId || req?.managerId || req?.managerUsername || ''
+      ).trim().toLowerCase();
+
+      return Boolean(managerKey && managerKey === currentUsername);
+    }
     window.loadRequests = async function () {
       const tableBody = document.getElementById('requestsTableBody');
       if (!tableBody || !currentUser) return;
@@ -1302,7 +1324,13 @@
           const isWaitingGD = !isRejected && rawStatus.includes('4. Chờ Giám đốc');
 
           let canApprove = false;
-          if (roleValue !== 'admin' && roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
+          const isDirectManager = isDirectManagerOfRequest(req, currentUser);
+
+          if (roleValue === 'admin') {
+            canApprove = false;
+          } else if (isWaitingTBP && isDirectManager) {
+            canApprove = true;
+          } else if (roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
             if (isWaitingTBP && roleValue === 'tbp') canApprove = true;
             else if (isWaitingKTTT && (roleValue === 'kt_thanhtoan' || roleValue.includes('thanhtoan'))) canApprove = true;
             else if (isWaitingKTT && (roleValue === 'ktt' || roleValue.includes('truong'))) canApprove = true;
@@ -1468,8 +1496,12 @@
       const isWaitingGD = !isRejected && statusStr.includes('4. Chờ Giám đốc');
 
       let canApprove = false;
+      const isDirectManager = isDirectManagerOfRequest(req, activeUser);
+
       if (!isRejected && !isCompleted) {
         if (userRole === 'admin') {
+          canApprove = true;
+        } else if (isWaitingTBP && isDirectManager) {
           canApprove = true;
         } else if (userRole !== 'nhanvien' && userRole !== 'nhan_vien') {
           if (isWaitingTBP && userRole === 'tbp') canApprove = true;
