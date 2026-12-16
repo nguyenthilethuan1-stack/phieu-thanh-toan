@@ -2550,6 +2550,14 @@
         iframe.srcdoc = htmlDoc;
         iframe.style.display = 'block';
         return;
+      } else if (isHtmlFile && !directSrc && driveViewUrl) {
+        if (iframe) {
+          iframe.style.display = 'none';
+          iframe.removeAttribute('src');
+          iframe.removeAttribute('srcdoc');
+        }
+        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
+        return;
       }
       // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
       let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
