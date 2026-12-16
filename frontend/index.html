@@ -2369,6 +2369,38 @@
       const modal = document.getElementById('filePreviewModal');
       if (modal) modal.style.display = 'flex';
     }
+    let activePreviewBlobUrl = '';
+
+    function dataUrlToBlobUrl(dataUrl) {
+      if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+        return dataUrl;
+      }
+      try {
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx < 0) return dataUrl;
+        const header = dataUrl.slice(5, commaIdx);
+        const mimeMatch = header.match(/^([^;]+)/);
+        const mimeType = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+        const isBase64 = header.includes(';base64');
+        const rawPayload = dataUrl.slice(commaIdx + 1);
+
+        const byteString = isBase64 ? atob(rawPayload) : decodeURIComponent(rawPayload);
+        const byteArray = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+          byteArray[i] = byteString.charCodeAt(i);
+        }
+
+        const blob = new Blob([byteArray], { type: mimeType });
+        if (activePreviewBlobUrl) {
+          URL.revokeObjectURL(activePreviewBlobUrl);
+        }
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        return activePreviewBlobUrl;
+      } catch (err) {
+        console.warn('Không chuyển được sang Blob URL:', err);
+        return dataUrl;
+      }
+    }
 
     function renderCurrentModalFile() {
       const file = currentModalFiles[currentFileIndex];
@@ -2485,7 +2517,7 @@
       if (isPdf && directSrc) {
         if (iframe) {
           iframe.style.display = 'block';
-          iframe.src = directSrc;
+          iframe.src = dataUrlToBlobUrl(directSrc);
         }
         return;
       }
@@ -2529,6 +2561,10 @@
       if (modal) modal.style.display = 'none';
       if (iframe) iframe.src = '';
       if (img) img.src = '';
+      if (typeof activePreviewBlobUrl === 'string' && activePreviewBlobUrl) {
+        URL.revokeObjectURL(activePreviewBlobUrl);
+        activePreviewBlobUrl = '';
+      }
     }
 
     // --- XUẤT EXCEL ---
