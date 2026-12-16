@@ -279,7 +279,14 @@ async function syncDriveAttachmentsInBackground(requestDoc, driveAttachments = [
       console.log('[DriveSync] Thông tin file nhận được:', { fileId, viewUrl });
 
       const reqId = requestDoc?._id || requestDoc?.id;
-      const targetName = String(result?.fileName || fileName || '').trim();
+      const rawTarget = String(result?.fileName || fileName || '').trim();
+      const rawOriginal = String(item?.originalName || item?.fileName || item?.name || '').trim();
+      const normTarget = rawTarget.toLowerCase();
+      const normOriginal = rawOriginal.toLowerCase();
+      const targetRowIndex =
+        Number.isInteger(Number(item?.rowIndex)) && Number(item?.rowIndex) >= 0
+          ? Number(item.rowIndex)
+          : -1;
 
       if (reqId && (fileId || viewUrl)) {
         const doc = await PaymentRequest.findById(reqId);
@@ -290,18 +297,24 @@ async function syncDriveAttachmentsInBackground(requestDoc, driveAttachments = [
 
         let changed = false;
         const applyToList = (arr) => {
-          if (!Array.isArray(arr)) return;
+          if (!Array.isArray(arr) || arr.length === 0) return false;
+          let matchedInList = false;
+
           for (const att of arr) {
             if (!att) continue;
-            const attName = String(att.name || att.fileName || att.originalName || '').trim();
-            const isMatch =
-              arr.length === 1 ||
-              !targetName ||
-              attName === targetName ||
-              attName.includes(targetName) ||
-              targetName.includes(attName);
+            const attName = String(att.name || att.fileName || att.originalName || '').trim().toLowerCase();
+            if (!attName) continue;
 
-            if (isMatch) {
+            const isExactMatch =
+              (normTarget && attName === normTarget) ||
+              (normOriginal && attName === normOriginal);
+
+            const isPartialMatch =
+              !isExactMatch &&
+              ((normTarget && (attName.includes(normTarget) || normTarget.includes(attName))) ||
+                (normOriginal && (attName.includes(normOriginal) || normOriginal.includes(attName))));
+
+            if (isExactMatch || isPartialMatch) {
               if (fileId) {
                 att.fileId = fileId;
                 changed = true;
@@ -310,24 +323,43 @@ async function syncDriveAttachmentsInBackground(requestDoc, driveAttachments = [
                 att.viewUrl = viewUrl;
                 changed = true;
               }
+              matchedInList = true;
             }
           }
+
+          return matchedInList;
         };
 
-        applyToList(doc.attachments);
         if (Array.isArray(doc.details)) {
-          for (const detail of doc.details) {
-            applyToList(detail?.attachments);
+          if (targetRowIndex >= 0 && targetRowIndex < doc.details.length) {
+            const hitTargetRow = applyToList(doc.details[targetRowIndex]?.attachments);
+            if (!hitTargetRow) {
+              for (const detail of doc.details) {
+                applyToList(detail?.attachments);
+              }
+            }
+          } else {
+            for (const detail of doc.details) {
+              applyToList(detail?.attachments);
+            }
           }
         }
+
+        applyToList(doc.attachments);
 
         if (changed) {
           doc.markModified('attachments');
           doc.markModified('details');
           await doc.save();
+          if (typeof scheduleAutoBackupOnChange === 'function') {
+            scheduleAutoBackupOnChange('drive-sync');
+          }
           console.log('[DriveSync] Đã lưu fileId/viewUrl vào MongoDB:', { reqId: String(reqId), fileId });
         } else {
-          console.warn('[DriveSync] Không khớp attachment nào để cập nhật:', { reqId: String(reqId), targetName });
+          console.warn('[DriveSync] Không khớp attachment nào để cập nhật:', {
+            reqId: String(reqId),
+            targetName: rawTarget || rawOriginal
+          });
         }
       }
     } catch (err) {

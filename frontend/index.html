@@ -1014,6 +1014,34 @@
         }
       }
     }
+    function getRowIndexInTable(tr) {
+      if (!tr || !tr.parentElement) return 0;
+      return Math.max(0, Array.from(tr.parentElement.children).indexOf(tr));
+    }
+
+    function syncPendingDriveItemsForRow(tr, filesArray) {
+      const rowIdx = getRowIndexInTable(tr);
+      window.pendingDriveItems = Array.isArray(window.pendingDriveItems)
+        ? window.pendingDriveItems.filter((item) => Number(item.rowIndex) !== rowIdx)
+        : [];
+
+      (filesArray || []).forEach((f) => {
+        if (!f || !f.name) return;
+        const rawData = f.data || f.dataUrl || '';
+        if (typeof rawData === 'string' && (rawData.startsWith('data:') || rawData.startsWith('blob:'))) {
+          window.pendingDriveItems.push({
+            rowIndex: rowIdx,
+            originalName: f.name,
+            name: f.name,
+            tempFileName: '',
+            tempPath: '',
+            mimeType: f.mimeType || 'application/octet-stream',
+            size: Number(f.size || 0) || 0,
+            dataUrl: rawData
+          });
+        }
+      });
+    }
     window.handleRowFiles = function (input) {
       const tr = input.closest('tr');
       const files = input.files;
@@ -1037,13 +1065,27 @@
             size: file.size || 0
           });
         };
+        reader.onerror = function () {
+          resolve(null);
+        };
         reader.readAsDataURL(file);
       }));
 
-      Promise.all(promises).then(newlyLoadedFiles => {
+      Promise.all(promises).then(rawLoadedFiles => {
+        const newlyLoadedFiles = rawLoadedFiles.filter(Boolean);
+        if (newlyLoadedFiles.length === 0) {
+          input.value = '';
+          return;
+        }
+
         const combinedFiles = [...existingFiles, ...newlyLoadedFiles];
         tr.dataset.filesJson = JSON.stringify(combinedFiles);
         updateRowFilesUI(tr, combinedFiles);
+
+        if (typeof syncPendingDriveItemsForRow === 'function') {
+          syncPendingDriveItemsForRow(tr, combinedFiles);
+        }
+
         window.sessionPreviewCache = window.sessionPreviewCache || new Map();
         const rowKey = (tr && (tr.dataset?.rowId || tr.id))
           ? String(tr.dataset.rowId || tr.id)
@@ -1055,17 +1097,6 @@
             setSessionPreview('any', '0', f.name, f.data);
           }
         });
-        if (typeof addPendingDriveItems === 'function') {
-          const driveItems = newlyLoadedFiles.map(f => ({
-            originalName: f.name,
-            tempFileName: '',
-            tempPath: '',
-            mimeType: f.mimeType || 'application/octet-stream',
-            size: f.size || 0,
-            dataUrl: f.data || ''
-          }));
-          addPendingDriveItems(driveItems);
-        }
 
         input.value = '';
       });
@@ -1085,13 +1116,33 @@
       existingFiles.splice(fileIndex, 1);
       tr.dataset.filesJson = JSON.stringify(existingFiles);
       updateRowFilesUI(tr, existingFiles);
+
+      if (typeof syncPendingDriveItemsForRow === 'function') {
+        syncPendingDriveItemsForRow(tr, existingFiles);
+      }
     };
 
     window.removeRow = function (btn) {
       const row = btn.closest('tr');
-      if (document.querySelectorAll('#detailRows tr').length > 1) {
+      const tbody = document.getElementById('detailRows');
+      if (!row || !tbody) return;
+
+      if (tbody.querySelectorAll('tr').length > 1) {
         row.remove();
         calculateTotal();
+
+        if (typeof syncPendingDriveItemsForRow === 'function') {
+          window.pendingDriveItems = [];
+          Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
+            let rowFiles = [];
+            try {
+              if (tr.dataset.filesJson) rowFiles = JSON.parse(tr.dataset.filesJson);
+            } catch (e) {
+              rowFiles = [];
+            }
+            syncPendingDriveItemsForRow(tr, rowFiles);
+          });
+        }
       } else {
         alert('Phiếu phải có ít nhất một khoản mục chi phí!');
       }
@@ -1688,6 +1739,7 @@
         alert('Không tìm thấy thông tin phiếu để sửa!');
         return;
       }
+      window.pendingDriveItems = [];
 
       document.getElementById('editingRequestId').value = req._id || req.id || '';
       document.getElementById('formTitleText').innerText = 'Chỉnh Sửa Phiếu Đề Xuất Thanh Toán';
@@ -2437,7 +2489,19 @@
         }
         return;
       }
-
+      // Mở trực tiếp link Google Drive ở tab mới khi không có dữ liệu nội tuyến
+      if (!directSrc && driveViewUrl) {
+        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
+        if (iframe) {
+          iframe.style.display = 'none';
+          iframe.removeAttribute('src');
+        }
+        if (img) {
+          img.style.display = 'none';
+          img.removeAttribute('src');
+        }
+        return;
+      }
       // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
       let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
       const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
