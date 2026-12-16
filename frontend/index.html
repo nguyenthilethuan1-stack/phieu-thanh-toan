@@ -2521,19 +2521,6 @@
         }
         return;
       }
-      // Mở trực tiếp link Google Drive ở tab mới khi không có dữ liệu nội tuyến
-      if (!directSrc && driveViewUrl) {
-        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
-        if (iframe) {
-          iframe.style.display = 'none';
-          iframe.removeAttribute('src');
-        }
-        if (img) {
-          img.style.display = 'none';
-          img.removeAttribute('src');
-        }
-        return;
-      }
       // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
       let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
       const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
