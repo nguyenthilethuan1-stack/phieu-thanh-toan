@@ -2521,6 +2521,36 @@
         }
         return;
       }
+      const isHtmlFile =
+        /\.html?(\?.*)?$/i.test(lowerName) ||
+        (directSrc && /^data:text\/html/i.test(directSrc));
+
+      if (isHtmlFile && directSrc && iframe) {
+        let htmlDoc = directSrc;
+        if (directSrc.startsWith('data:')) {
+          const commaIdx = directSrc.indexOf(',');
+          if (commaIdx >= 0) {
+            const meta = directSrc.slice(5, commaIdx);
+            const payload = directSrc.slice(commaIdx + 1);
+            try {
+              if (meta.includes(';base64')) {
+                const binStr = atob(payload);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                htmlDoc = new TextDecoder('utf-8').decode(bytes);
+              } else {
+                htmlDoc = decodeURIComponent(payload);
+              }
+            } catch (_) {
+              htmlDoc = payload;
+            }
+          }
+        }
+        iframe.removeAttribute('src');
+        iframe.srcdoc = htmlDoc;
+        iframe.style.display = 'block';
+        return;
+      }
       // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
       let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
       const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
