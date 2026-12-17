@@ -2462,6 +2462,7 @@
       if (iframe) {
         iframe.style.display = 'none';
         iframe.removeAttribute('src');
+        iframe.removeAttribute('srcdoc');
       }
 
       const rawTargetName = String(
@@ -2584,7 +2585,10 @@
       const iframe = document.getElementById('previewIframe');
       const img = document.getElementById('previewImage');
       if (modal) modal.style.display = 'none';
-      if (iframe) iframe.src = '';
+      if (iframe) {
+        iframe.removeAttribute('srcdoc');
+        iframe.src = '';
+      }
       if (img) img.src = '';
       if (typeof activePreviewBlobUrl === 'string' && activePreviewBlobUrl) {
         URL.revokeObjectURL(activePreviewBlobUrl);
@@ -2951,12 +2955,11 @@
             driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : []
           };
 
+          const submitBtn = document.getElementById('btnSubmitForm');
+          const originalBtnText = submitBtn ? submitBtn.innerText : '';
+          const originalBtnBg = submitBtn ? submitBtn.style.backgroundColor : '';
+          const originalBtnColor = submitBtn ? submitBtn.style.color : '';
           try {
-            const submitBtn = document.getElementById('btnSubmitForm');
-            const originalBtnText = submitBtn ? submitBtn.innerText : '';
-            const originalBtnBg = submitBtn ? submitBtn.style.backgroundColor : '';
-            const originalBtnColor = submitBtn ? submitBtn.style.color : '';
-
             if (submitBtn) {
               submitBtn.disabled = true;
               submitBtn.style.opacity = '0.55';
@@ -3160,6 +3163,40 @@
         alert('Không thể kết nối đến máy chủ server!');
       }
     };
+    function printViaHiddenFrame(htmlString) {
+      const oldFrame = document.getElementById('__printHelperFrame');
+      if (oldFrame) oldFrame.remove();
+
+      const printFrame = document.createElement('iframe');
+      printFrame.id = '__printHelperFrame';
+      printFrame.style.position = 'fixed';
+      printFrame.style.right = '0';
+      printFrame.style.bottom = '0';
+      printFrame.style.width = '0';
+      printFrame.style.height = '0';
+      printFrame.style.border = '0';
+      document.body.appendChild(printFrame);
+
+      const doc = printFrame.contentWindow?.document;
+      if (!doc) return;
+      doc.open();
+      doc.write(htmlString);
+      doc.close();
+
+      let printed = false;
+      const triggerPrint = () => {
+        if (printed) return;
+        printed = true;
+        try {
+          printFrame.contentWindow.focus();
+          printFrame.contentWindow.print();
+        } catch (_) { }
+      };
+
+      printFrame.onload = triggerPrint;
+      setTimeout(triggerPrint, 400);
+    }
+
     function printCurrentModalFile() {
       const file = currentModalFiles[currentFileIndex];
       if (!file) {
@@ -3174,9 +3211,6 @@
       const inlineData = typeof getAttachmentDisplayUrl === 'function'
         ? getAttachmentDisplayUrl(file, 'inline')
         : (file.data || file.dataUrl || '');
-      const driveViewUrl = typeof getAttachmentDisplayUrl === 'function'
-        ? getAttachmentDisplayUrl(file, 'view')
-        : '';
 
       const isHtml =
         /\.html?(\?.*)?$/i.test(lowerName) ||
@@ -3203,36 +3237,29 @@
             }
           }
         }
-        const win = window.open('', '_blank', 'noopener,noreferrer');
-        if (win) {
-          win.document.open();
-          win.document.write(htmlDoc);
-          win.document.close();
-          win.onload = () => {
-            win.focus();
-            win.print();
-          };
-          setTimeout(() => {
-            try { win.focus(); win.print(); } catch (_) { }
-          }, 400);
-        }
+        printViaHiddenFrame(htmlDoc);
         return;
       }
 
       const imgSrc = (img && img.style.display !== 'none' && img.src) ? img.src : '';
       if (imgSrc) {
-        const win = window.open('', '_blank', 'noopener,noreferrer');
-        if (win) {
-          win.document.open();
-          win.document.write(`<!DOCTYPE html><html><head><title>${fileName}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;}img{max-width:100%;height:auto;}</style></head><body><img src="${imgSrc}" onload="window.print();" /></body></html>`);
-          win.document.close();
-        }
+        printViaHiddenFrame(
+          `<!DOCTYPE html><html><head><title>${fileName}</title><style>@page{margin:10mm;}body{margin:0;display:flex;justify-content:center;align-items:center;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${imgSrc}" /></body></html>`
+        );
         return;
       }
 
       const frameSrc = (iframe && iframe.style.display !== 'none' && iframe.src) ? iframe.src : '';
-      if (frameSrc) {
-        const win = window.open(frameSrc, '_blank', 'noopener,noreferrer');
+      if (frameSrc && (frameSrc.startsWith('blob:') || frameSrc.startsWith('data:'))) {
+        try {
+          if (iframe.contentWindow) {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+            return;
+          }
+        } catch (_) { }
+
+        const win = window.open(frameSrc, '_blank');
         if (win) {
           win.onload = () => {
             try { win.focus(); win.print(); } catch (_) { }
@@ -3241,12 +3268,12 @@
         return;
       }
 
-      if (driveViewUrl) {
-        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
+      if (frameSrc && (frameSrc.includes('drive.google.com') || frameSrc.includes('docs.google.com'))) {
+        alert('File đang xem từ Google Drive/Docs: vui lòng bấm biểu tượng máy in trực tiếp trên thanh của trình xem Google để in.');
         return;
       }
 
-      alert('File này chưa hỗ trợ in trực tiếp từ trình xem.');
+      alert('File này chưa hỗ trợ bật hộp thoại máy in trực tiếp.');
     }
   </script>
   <script src="./advance-settlement.js"></script>
