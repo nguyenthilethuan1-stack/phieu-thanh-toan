@@ -3160,6 +3160,94 @@
         alert('Không thể kết nối đến máy chủ server!');
       }
     };
+    function printCurrentModalFile() {
+      const file = currentModalFiles[currentFileIndex];
+      if (!file) {
+        alert('Không có file nào đang mở để in!');
+        return;
+      }
+
+      const iframe = document.getElementById('previewIframe');
+      const img = document.getElementById('previewImage');
+      const fileName = file.name || file.fileName || file.originalName || 'tai-lieu';
+      const lowerName = String(fileName).toLowerCase();
+      const inlineData = typeof getAttachmentDisplayUrl === 'function'
+        ? getAttachmentDisplayUrl(file, 'inline')
+        : (file.data || file.dataUrl || '');
+      const driveViewUrl = typeof getAttachmentDisplayUrl === 'function'
+        ? getAttachmentDisplayUrl(file, 'view')
+        : '';
+
+      const isHtml =
+        /\.html?(\?.*)?$/i.test(lowerName) ||
+        (inlineData && /^data:text\/html/i.test(inlineData));
+
+      if (isHtml && (iframe?.srcdoc || inlineData)) {
+        let htmlDoc = iframe?.srcdoc || inlineData;
+        if (!iframe?.srcdoc && inlineData.startsWith('data:')) {
+          const commaIdx = inlineData.indexOf(',');
+          if (commaIdx >= 0) {
+            const meta = inlineData.slice(5, commaIdx);
+            const payload = inlineData.slice(commaIdx + 1);
+            try {
+              if (meta.includes(';base64')) {
+                const binStr = atob(payload);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                htmlDoc = new TextDecoder('utf-8').decode(bytes);
+              } else {
+                htmlDoc = decodeURIComponent(payload);
+              }
+            } catch (_) {
+              htmlDoc = payload;
+            }
+          }
+        }
+        const win = window.open('', '_blank', 'noopener,noreferrer');
+        if (win) {
+          win.document.open();
+          win.document.write(htmlDoc);
+          win.document.close();
+          win.onload = () => {
+            win.focus();
+            win.print();
+          };
+          setTimeout(() => {
+            try { win.focus(); win.print(); } catch (_) { }
+          }, 400);
+        }
+        return;
+      }
+
+      const imgSrc = (img && img.style.display !== 'none' && img.src) ? img.src : '';
+      if (imgSrc) {
+        const win = window.open('', '_blank', 'noopener,noreferrer');
+        if (win) {
+          win.document.open();
+          win.document.write(`<!DOCTYPE html><html><head><title>${fileName}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;}img{max-width:100%;height:auto;}</style></head><body><img src="${imgSrc}" onload="window.print();" /></body></html>`);
+          win.document.close();
+        }
+        return;
+      }
+
+      const frameSrc = (iframe && iframe.style.display !== 'none' && iframe.src) ? iframe.src : '';
+      if (frameSrc) {
+        const win = window.open(frameSrc, '_blank', 'noopener,noreferrer');
+        if (win) {
+          win.onload = () => {
+            try { win.focus(); win.print(); } catch (_) { }
+          };
+        }
+        return;
+      }
+
+      if (driveViewUrl) {
+        window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      alert('File này chưa hỗ trợ in trực tiếp từ trình xem.');
+    }
   </script>
   <script src="./advance-settlement.js"></script>
 
@@ -3176,6 +3264,9 @@
           <div id="modalFilesTabs" style="display: flex; gap: 8px;"></div>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
+          <button type="button" id="modalPrintBtn" onclick="printCurrentModalFile()"
+            style="background: #198754; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">🖨️
+            In file</button>
           <a id="modalDownloadBtn" href="#" download=""
             style="background: #0d6efd; color: white; padding: 6px 14px; border-radius: 4px; text-decoration: none; font-size: 12px; font-weight: bold;">📥
             Tải về máy</a>
