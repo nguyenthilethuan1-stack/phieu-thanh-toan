@@ -3241,15 +3241,23 @@
         return;
       }
 
-      const imgSrc = (img && img.style.display !== 'none' && img.src) ? img.src : '';
-      if (imgSrc) {
+      const frameSrc = (iframe && iframe.style.display !== 'none' && iframe.src) ? iframe.src : '';
+      const isImageFile =
+        /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(lowerName) ||
+        Boolean(img && img.src) ||
+        frameSrc.includes('drive.google.com/thumbnail');
+
+      const imgSrc =
+        (img && img.src) ||
+        (frameSrc.includes('drive.google.com/thumbnail') ? frameSrc : '');
+
+      if (isImageFile && imgSrc) {
         printViaHiddenFrame(
           `<!DOCTYPE html><html><head><title>${fileName}</title><style>@page{margin:10mm;}body{margin:0;display:flex;justify-content:center;align-items:center;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${imgSrc}" /></body></html>`
         );
         return;
       }
 
-      const frameSrc = (iframe && iframe.style.display !== 'none' && iframe.src) ? iframe.src : '';
       if (frameSrc && (frameSrc.startsWith('blob:') || frameSrc.startsWith('data:'))) {
         try {
           if (iframe.contentWindow) {
