@@ -643,6 +643,24 @@
 
     window.API_BASE_URL = API_BASE_URL;
 
+    // Tự động đính kèm token đăng nhập vào mọi request tới API
+    (function () {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          const url = typeof input === 'string' ? input : (input && input.url) || '';
+          const token = sessionStorage.getItem('authToken');
+          if (token && url.startsWith(API_BASE_URL)) {
+            init = init || {};
+            const headers = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
+            if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
+            init.headers = headers;
+          }
+        } catch (e) { /* bỏ qua */ }
+        return nativeFetch(input, init);
+      };
+    })();
+
     let currentUser = JSON.parse(sessionStorage.getItem('user')) || null;
     let currentRequests = [];
     let currentEditingAttachments = [];
@@ -1397,33 +1415,35 @@
       <button type="button" class="btn btn-sm" onclick="hardDeleteRequest('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Xóa hẳn">🗑️ Xóa hẳn</button>
     </div>
   `;
-          } else if (roleValue === 'admin') {
-            actionButtonsHTML = `
-    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-      <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
-      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
-    </div>
-  `;
-          } else if (canApprove) {
-            actionButtonsHTML = `
-    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-      <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Duyệt">✅ Duyệt</button>
-      <button type="button" class="btn btn-sm" onclick="showDetailModal('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Từ chối">❌ Từ chối</button>
-      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #0dcaf0; color: #000; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="In phiếu">🖨️ In</button>
-    </div>
-  `;
-          } else if ((roleValue === 'nhanvien' || roleValue === 'nhan_vien') && isWaitingTBP) {
-            actionButtonsHTML = `
-    <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-      <button type="button" class="btn btn-sm" onclick="editRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>
-      <button type="button" class="btn btn-sm" onclick="deleteRequest('${req._id || req.id}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>
-      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
-    </div>
-  `;
           } else {
+            const st = getRequestEditState(req, currentUser);
+            const rid = req._id || req.id;
+            const editBtn = st.canEdit
+              ? `<button type="button" class="btn btn-sm" onclick="editRequest('${rid}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>`
+              : '';
+            const delBtn = st.canDelete
+              ? `<button type="button" class="btn btn-sm" onclick="deleteRequest('${rid}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>`
+              : '';
+            const revokeBtn = canRevokeApproval(req, currentUser)
+              ? `<button type="button" class="btn btn-sm" onclick="revokeApproval('${rid}')" style="background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Thu hồi phê duyệt">↩️ Thu hồi</button>`
+              : '';
+            let mainBtns;
+            if (roleValue === 'admin') {
+              mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
+            } else if (canApprove) {
+              mainBtns = `
+      <button type="button" class="btn btn-sm" onclick="showDetailModal('${rid}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Duyệt">✅ Duyệt</button>
+      <button type="button" class="btn btn-sm" onclick="showDetailModal('${rid}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Từ chối">❌ Từ chối</button>
+      <button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #0dcaf0; color: #000; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="In phiếu">🖨️ In</button>`;
+            } else {
+              mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
+            }
+            const body = (roleValue === 'admin')
+              ? (delBtn + editBtn + revokeBtn + mainBtns)
+              : (canApprove ? (mainBtns + editBtn + delBtn + revokeBtn) : (editBtn + delBtn + revokeBtn + mainBtns));
             actionButtonsHTML = `
     <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
-      <button type="button" class="btn btn-sm" onclick="printRequest('${req._id || req.id}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>
+      ${body}
     </div>
   `;
           }
@@ -1453,6 +1473,7 @@
               <span style="display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 10px; background: ${statusBg}; color: ${statusColor};">
                 ${summaryStatus}
               </span>
+              ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<div title="${String((req.editHistory[req.editHistory.length - 1] || {}).reason || '').replace(/"/g, '&quot;')}" style="margin-top:3px; font-size:10px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:1px 5px; display:inline-block;">✏️ Đã sửa (${req.editHistory.length})</div>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
           `;
@@ -1616,6 +1637,43 @@
         `;
       }
 
+      window.__detailRevisionId = String(req._id || req.id);
+      window.__detailRevision = Number(req.revision || 0);
+      const editNoticeHtml = (function () {
+        const hist = Array.isArray(req.editHistory) ? req.editHistory : [];
+        if (!hist.length) return '';
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        const fmtMoney = (n) => Number(n || 0).toLocaleString('vi-VN');
+        const last = hist[hist.length - 1] || {};
+        const before = last.before || {};
+        const changes = [];
+        const cmp = (label, a, b, money) => {
+          const x = money ? fmtMoney(a) : String(a ?? '');
+          const y = money ? fmtMoney(b) : String(b ?? '');
+          if (x !== y) changes.push('<li><b>' + label + ':</b> ' + esc(x) + ' → ' + esc(y) + '</li>');
+        };
+        cmp('Tiêu đề', before.title, req.title);
+        cmp('Tổng tiền', before.amount, req.amount, true);
+        cmp('Loại chi phí', before.costType, req.costType);
+        cmp('Bộ phận', before.department, req.department);
+        cmp('Nhà cung cấp', before.supplierName, req.supplierName);
+        cmp('Tài khoản', before.bankAccount, req.bankAccount);
+        cmp('Diễn giải', before.description, req.description);
+        const bd = Array.isArray(before.details) ? before.details : [];
+        const nd = Array.isArray(req.details) ? req.details : [];
+        if (bd.length !== nd.length) changes.push('<li><b>Số dòng chứng từ:</b> ' + bd.length + ' → ' + nd.length + '</li>');
+        else if (JSON.stringify(bd.map((d) => [d.docNo, d.docDate, d.desc, d.amount])) !== JSON.stringify(nd.map((d) => [d.docNo, d.docDate, d.desc, d.amount]))) changes.push('<li><b>Nội dung chứng từ</b> có thay đổi</li>');
+        const me = String((activeUser && activeUser.username) || '').toLowerCase();
+        const mine = (last.resetApprovers || []).some((a) => a.username && a.username === me);
+        const when = last.editedAt ? new Date(last.editedAt).toLocaleString('vi-VN') : '';
+        return '<div style="margin-top:15px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:4px; font-size:12px; color:#78350f;">' +
+          '<b>✏️ Phiếu đã được sửa ' + hist.length + ' lần.</b> Lần gần nhất: ' + esc(last.editedBy || '') + ' lúc ' + esc(when) + '.<br>' +
+          '<b>Lý do:</b> ' + esc(last.reason || '') +
+          (mine ? '<br><b style="color:#b91c1c;">Bạn đã duyệt phiếu này trước đó. Do phiếu được sửa nên cần duyệt lại từ đầu.</b>' : '') +
+          (changes.length ? '<ul style="margin:6px 0 0 18px; padding:0;">' + changes.join('') + '</ul>' : '') +
+          '</div>';
+      })();
+
       const modalContent = document.getElementById('modalBodyContent');
       if (modalContent) {
         modalContent.innerHTML = `
@@ -1643,6 +1701,7 @@
           <div style="text-align: right; margin-top: 10px; font-size: 15px;">
             <strong>Tổng tiền:</strong> <span style="color: #dc3545; font-weight: bold;">${Number(req.amount || 0).toLocaleString('vi-VN')} VNĐ</span>
           </div>
+          ${editNoticeHtml}
           ${approvalBoxHtml}
         `;
       }
@@ -1710,7 +1769,8 @@
             role: resolvedRole,
             department: resolvedDepartment,
             userName: resolvedName,
-            userId: resolvedUserId
+            userId: resolvedUserId,
+            revision: (window.__detailRevisionId === String(id)) ? window.__detailRevision : undefined
           })
         });
 
@@ -1721,11 +1781,91 @@
           loadRequests();
         } else {
           alert('Lỗi: ' + (result.error || result.message || 'Không thể thực hiện phê duyệt'));
+          if (response.status === 409) { closeDetailModal(); loadRequests(); }
         }
       } catch (err) {
         console.error('Lỗi kết nối:', err);
         alert('Không thể kết nối đến máy chủ server!');
       }
+    };
+
+    // --- THU HỒI PHÊ DUYỆT (khớp backend) ---
+    window.canRevokeApproval = function (req, user) {
+      if (!req || !user) return false;
+      const norm = (v) => String(v || '').trim().toLowerCase();
+      const role = norm(user.role);
+      const s = String(req.status || '');
+      if (/từ chối/i.test(s)) return false;
+      if (Number(req.paidAmount || 0) > 0 || req.paidStatus === 'Đã thanh toán' || req.paymentBatchId || req.batchId || req.paymentBatch) return false;
+      const isKT = norm(req.department).includes('kỹ thuật');
+      let level = '';
+      if (s.includes('2. Chờ KT Thanh toán')) level = 'tbp';
+      else if (s.includes('3. Chờ Kế toán trưởng')) level = 'kt';
+      else if (s.includes('4. Chờ Phó GĐ')) level = 'ktt';
+      else if (s.includes('4. Chờ Giám đốc')) level = isKT ? 'pgd' : 'ktt';
+      else if (s.includes('5. Đã hoàn tất')) level = 'gd';
+      if (!level) return false;
+      if (role === 'admin') return true;
+      const roles = { tbp: ['tbp'], kt: ['kt_thanhtoan'], ktt: ['ktt', 'kt_truong'], pgd: ['pgd_sx', 'pgdsx'], gd: ['giam_doc'] }[level];
+      let allowed = roles.includes(role);
+      if (!allowed && level === 'tbp') allowed = isDirectManagerOfRequest(req, user);
+      if (!allowed) return false;
+      const trail = Array.isArray(req.approvalTrail) ? req.approvalTrail : [];
+      const last = [...trail].reverse().find((t) => t && t.level === level);
+      if (last && last.action === 'approve' && last.actorUsername && norm(last.actorUsername) !== norm(user.username)) return false;
+      return true;
+    };
+
+    window.revokeApproval = async function (id) {
+      const reason = (prompt('Nhập lý do thu hồi phê duyệt (bắt buộc):') || '').trim();
+      if (!reason) { alert('Vui lòng nhập lý do thu hồi!'); return; }
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/requests/${id}/revoke-approval`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason, ...getActorPayload() })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) { alert('✅ ' + (data.message || 'Đã thu hồi phê duyệt!')); loadRequests(); }
+        else alert('❌ ' + (data.error || 'Không thể thu hồi phê duyệt'));
+      } catch (e) {
+        alert('Không thể kết nối đến máy chủ server!');
+      }
+    };
+
+    // --- QUYỀN SỬA / XÓA (phải khớp với backend) ---
+    window.getRequestEditState = function (req, user) {
+      const none = { canEdit: false, canDelete: false };
+      if (!req || !user) return none;
+      const norm = (v) => String(v || '').trim().toLowerCase();
+      const role = norm(user.role);
+      const isAdmin = role === 'admin';
+      const creator = norm(req.createdBy);
+      const isCreator = !!creator && (creator === norm(user.fullName) || creator === norm(user.username));
+      if (!isAdmin && !isCreator) return none;
+
+      const status = String(req.status || '');
+      const rejected = /từ chối/i.test(status);
+      const pending = /(1\. chờ|2\. chờ|3\. chờ|4\. chờ)/i.test(status) || !status;
+      const laterApproved = !!(req.ktApprovedAt || req.kttApprovedAt || req.pgdApprovedAt || req.gdApprovedAt);
+      const paidOrBatch = Number(req.paidAmount || 0) > 0 || req.paidStatus === 'Đã thanh toán' ||
+        !!(req.paymentBatchId || req.batchId || req.paymentBatch);
+
+      const canEdit = (rejected || pending) && !paidOrBatch;
+
+      const anyApproval = !!(req.tbpApprovedAt || laterApproved) ||
+        /(2\. chờ|3\. chờ|4\. chờ|hoàn tất|đã thanh toán)/i.test(status) ||
+        (rejected && /(kế toán|ktt|phó giám đốc|pgd|giám đốc)/i.test(status));
+      const canDelete = !anyApproval && !paidOrBatch;
+      return { canEdit, canDelete };
+    };
+
+    window.getActorPayload = function () {
+      return {
+        actorUsername: (currentUser && currentUser.username) || '',
+        actorName: (currentUser && currentUser.fullName) || '',
+        actorRole: (currentUser && currentUser.role) || ''
+      };
     };
 
     // --- SỬA PHIẾU ---
@@ -1783,8 +1923,9 @@
     // --- XÓA PHIẾU ---
     window.deleteRequest = function (id) {
       if (!confirm('Bạn có chắc chắn muốn xóa phiếu này không?')) return;
-      fetch(`${API_BASE_URL}/api/requests/${id}`, { method: 'DELETE' })
-        .then(res => { if (res.ok) loadRequests(); else alert('Xóa thất bại!'); })
+      const qs = new URLSearchParams(getActorPayload()).toString();
+      fetch(`${API_BASE_URL}/api/requests/${id}?${qs}`, { method: 'DELETE' })
+        .then(async res => { if (res.ok) loadRequests(); else { const d = await res.json().catch(() => ({})); alert(d.error || 'Xóa thất bại!'); } })
         .catch(err => console.error('Lỗi xóa:', err));
     };
 
@@ -2738,6 +2879,7 @@
             if (res.ok) {
               currentUser = data.user;
               sessionStorage.setItem('user', JSON.stringify(currentUser));
+              if (data.token) sessionStorage.setItem('authToken', data.token);
               location.reload();
             } else if (loginMessage) {
               loginMessage.className = 'error';
@@ -2952,8 +3094,17 @@
             details,
             attachments: allAttachments,
             createdBy: currentUser.fullName,
-            driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : []
+            driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : [],
+            ...getActorPayload()
           };
+          if (editingId) {
+            const reason = (prompt('Nhập lý do sửa phiếu (bắt buộc):') || '').trim();
+            if (!reason) {
+              alert('Vui lòng nhập lý do sửa phiếu!');
+              return;
+            }
+            payload.editReason = reason;
+          }
 
           const submitBtn = document.getElementById('btnSubmitForm');
           const originalBtnText = submitBtn ? submitBtn.innerText : '';
@@ -3319,6 +3470,246 @@
       </div>
     </div>
   </div>
+
+  <script>
+    // --- ĐỢT TRÌNH THANH TOÁN (Kế toán thanh toán, Kế toán trưởng, Giám đốc) ---
+    (function () {
+      const VIEW_ROLES = ['kt_thanhtoan', 'ktt', 'giam_doc', 'admin'];
+      const PAY_ROLES = ['kt_thanhtoan', 'ktt', 'admin'];
+      const fmt = (n) => Number(n || 0).toLocaleString('vi-VN');
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      const role = () => String((currentUser && currentUser.role) || '').toLowerCase();
+      const authHeaders = () => {
+        const t = sessionStorage.getItem('authToken');
+        return Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {});
+      };
+      let eligible = [];
+
+      async function api(path, opts) {
+        const res = await fetch(API_BASE_URL + path, Object.assign({ headers: authHeaders() }, opts || {}));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Thao tác thất bại!');
+        return data;
+      }
+
+      function ensureModal() {
+        let m = document.getElementById('batchModal');
+        if (m) return m;
+        m = document.createElement('div');
+        m.id = 'batchModal';
+        m.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9999; align-items:flex-start; justify-content:center; overflow:auto; padding:20px;';
+        m.innerHTML = '<div style="background:#fff; border-radius:8px; width:min(1100px,100%); padding:16px;">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">💸 Đợt trình thanh toán</h3>' +
+          '<button type="button" onclick="closeBatchModal()" style="background:#6c757d;">Đóng</button></div>' +
+          '<div id="batchBody" style="margin-top:12px;"></div></div>';
+        document.body.appendChild(m);
+        return m;
+      }
+
+      window.closeBatchModal = function () { ensureModal().style.display = 'none'; };
+
+      window.openBatchModal = async function () {
+        ensureModal().style.display = 'flex';
+        await renderBatchModal();
+      };
+
+      async function renderBatchModal() {
+        const body = document.getElementById('batchBody');
+        body.innerHTML = 'Đang tải...';
+        try {
+          const [elig, batches] = await Promise.all([api('/api/payment-batches/eligible'), api('/api/payment-batches')]);
+          eligible = elig;
+          const canPay = PAY_ROLES.includes(role());
+          const th = 'border:1px solid #ccc; padding:4px 6px; background:#f1f5f9; font-size:12px;';
+          const td = 'border:1px solid #ccc; padding:4px 6px; font-size:12px;';
+          let html = '<h4>1. Chọn phiếu đưa vào đợt mới</h4>';
+          if (!eligible.length) {
+            html += '<p>Không có phiếu nào đủ điều kiện (đã duyệt xong, chưa thanh toán, chưa thuộc đợt nào).</p>';
+          } else {
+            html += '<table style="width:100%; border-collapse:collapse;"><tr><th style="' + th + '"></th><th style="' + th + '">Mã phiếu</th><th style="' + th + '">Nội dung</th><th style="' + th + '">Người đề nghị</th><th style="' + th + '">Đơn vị thụ hưởng</th><th style="' + th + '">Còn phải trả</th><th style="' + th + '">Thanh toán đợt này</th></tr>';
+            eligible.forEach((r, i) => {
+              html += '<tr><td style="' + td + '"><input type="checkbox" class="bt-chk" data-i="' + i + '"></td>' +
+                '<td style="' + td + '">' + esc(r.requestCode) + '</td><td style="' + td + '">' + esc(r.title) + '</td>' +
+                '<td style="' + td + '">' + esc(r.createdBy) + '</td><td style="' + td + '">' + esc(r.supplierName) + '</td>' +
+                '<td style="' + td + ' text-align:right;">' + fmt(r.remaining) + '</td>' +
+                '<td style="' + td + '"><input type="number" class="bt-amt" data-i="' + i + '" value="' + r.remaining + '" min="1" max="' + r.remaining + '" style="width:120px;"></td></tr>';
+            });
+            html += '</table><div style="margin-top:8px;"><input id="batchTitle" placeholder="Tên/ghi chú đợt (tuỳ chọn)" style="width:320px;"> ' +
+              '<button type="button" onclick="createPaymentBatch()" style="background:#198754; color:#fff;">📤 Tạo đợt trình</button></div>';
+          }
+          html += '<h4 style="margin-top:20px;">2. Các đợt đã tạo</h4>';
+          if (!batches.length) html += '<p>Chưa có đợt nào.</p>';
+          batches.forEach((b) => {
+            const sum = (k) => b.items.reduce((s, it) => s + Number(it[k] || 0), 0);
+            html += '<div style="border:1px solid #ddd; border-radius:6px; padding:8px; margin-bottom:10px;">' +
+              '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"><strong>' + esc(b.code) + ' — ' + esc(b.status) + '</strong>' +
+              '<span>' + esc(b.title || '') + ' · Người tạo: ' + esc(b.createdBy && b.createdBy.fullName) + '</span></div>' +
+              '<table style="width:100%; border-collapse:collapse; margin-top:6px;"><tr><th style="' + th + '">STT</th><th style="' + th + '">Nội dung thanh toán</th><th style="' + th + '">Người đề nghị</th><th style="' + th + '">Đơn vị thụ hưởng</th><th style="' + th + '">Tổng</th><th style="' + th + '">Thanh toán đợt này</th><th style="' + th + '">Để lại</th></tr>';
+            b.items.forEach((it, i) => {
+              html += '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '">' + esc(it.content) + '</td><td style="' + td + '">' + esc(it.requester) + '</td><td style="' + td + '">' + esc(it.beneficiary) + '</td>' +
+                '<td style="' + td + ' text-align:right;">' + fmt(it.total) + '</td><td style="' + td + ' text-align:right;">' + fmt(it.payAmount) + '</td><td style="' + td + ' text-align:right;">' + (it.remain ? fmt(it.remain) : '-') + '</td></tr>';
+            });
+            html += '<tr><td colspan="4" style="' + td + ' text-align:right;"><b>Cộng</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('total')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('payAmount')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('remain')) + '</b></td></tr></table>' +
+              '<div style="margin-top:6px; display:flex; gap:6px;">' +
+              '<button type="button" onclick="exportPaymentBatch(\'' + b._id + '\', \'' + esc(b.code) + '\')" style="background:#1d6f42; color:#fff;">📊 Xuất Excel</button>';
+            if (b.status === 'Đã trình') {
+              if (canPay) html += '<button type="button" onclick="payPaymentBatch(\'' + b._id + '\')" style="background:#0d6efd; color:#fff;">✅ Xác nhận đã chi tiền</button>';
+              html += '<button type="button" onclick="cancelPaymentBatch(\'' + b._id + '\')" style="background:#dc3545; color:#fff;">Hủy đợt</button>';
+            }
+            html += '</div></div>';
+          });
+          body.innerHTML = html;
+        } catch (e) {
+          body.innerHTML = '<p style="color:#dc3545;">❌ ' + esc(e.message) + '</p>';
+        }
+      }
+
+      window.createPaymentBatch = async function () {
+        const items = [];
+        document.querySelectorAll('.bt-chk:checked').forEach((chk) => {
+          const i = Number(chk.dataset.i);
+          const amt = document.querySelector('.bt-amt[data-i="' + i + '"]');
+          items.push({ requestId: eligible[i]._id, payAmount: Number(amt.value) });
+        });
+        if (!items.length) { alert('Vui lòng chọn ít nhất một phiếu!'); return; }
+        try {
+          const title = (document.getElementById('batchTitle') || {}).value || '';
+          const r = await api('/api/payment-batches', { method: 'POST', body: JSON.stringify({ items, title }) });
+          alert('✅ ' + r.message);
+          await renderBatchModal();
+          if (typeof window.loadRequests === 'function') window.loadRequests();
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+
+      window.payPaymentBatch = async function (id) {
+        if (!confirm('Xác nhận đã chi tiền cho toàn bộ phiếu trong đợt này?')) return;
+        try {
+          const r = await api('/api/payment-batches/' + id + '/pay', { method: 'PUT', body: '{}' });
+          alert('✅ ' + r.message);
+          await renderBatchModal();
+          if (typeof window.loadRequests === 'function') window.loadRequests();
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+
+      window.cancelPaymentBatch = async function (id) {
+        if (!confirm('Hủy đợt trình này? Các phiếu sẽ được trả về trạng thái chờ chọn.')) return;
+        try {
+          const r = await api('/api/payment-batches/' + id, { method: 'DELETE' });
+          alert('✅ ' + r.message);
+          await renderBatchModal();
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+
+      window.exportPaymentBatch = async function (id, code) {
+        try {
+          const res = await fetch(API_BASE_URL + '/api/payment-batches/' + id + '/export', { headers: authHeaders() });
+          if (!res.ok) throw new Error('Không xuất được file!');
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = code + '.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(a.href);
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+
+      // Thêm nút vào thanh công cụ cho đúng role
+      function addButton() {
+        if (!currentUser || !VIEW_ROLES.includes(role()) || document.getElementById('btnPaymentBatch')) return;
+        const anchor = document.getElementById('btnExportExcel');
+        if (!anchor) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'btnPaymentBatch';
+        b.onclick = window.openBatchModal;
+        b.style.cssText = 'padding: 6px 12px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;';
+        b.innerText = '💸 Đợt trình thanh toán';
+        anchor.insertAdjacentElement('afterend', b);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton); else addButton();
+    })();
+  </script>
+
+  <script>
+    // --- CHUÔNG THÔNG BÁO ---
+    (function () {
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      let items = [];
+      const headers = () => {
+        const t = sessionStorage.getItem('authToken');
+        return t ? { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+      };
+
+      function ensureBell() {
+        if (document.getElementById('notifBell')) return true;
+        const anchor = document.querySelector('button[onclick="openChangePasswordModal()"]');
+        if (!anchor || !anchor.parentElement) return false;
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;';
+        wrap.innerHTML = '<button type="button" id="notifBell" style="background:#f1f5f9; color:#334155; padding:5px 10px; font-size:12px; border:1px solid #cbd5e1;">🔔 <span id="notifCount" style="display:none; background:#dc3545; color:#fff; border-radius:10px; padding:0 6px; font-size:11px;">0</span></button>' +
+          '<div id="notifPanel" style="display:none; position:absolute; right:0; top:34px; width:340px; max-height:420px; overflow:auto; background:#fff; border:1px solid #ddd; border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.15); z-index:9998; text-align:left;"></div>';
+        anchor.parentElement.insertBefore(wrap, anchor.parentElement.firstChild);
+        document.getElementById('notifBell').onclick = (e) => {
+          e.stopPropagation();
+          const panel = document.getElementById('notifPanel');
+          panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        };
+        document.addEventListener('click', (e) => {
+          const panel = document.getElementById('notifPanel');
+          if (panel && !wrap.contains(e.target)) panel.style.display = 'none';
+        });
+        return true;
+      }
+
+      function render(unread) {
+        const cnt = document.getElementById('notifCount');
+        cnt.innerText = unread;
+        cnt.style.display = unread > 0 ? 'inline-block' : 'none';
+        const panel = document.getElementById('notifPanel');
+        let html = '<div style="display:flex; justify-content:space-between; padding:8px 10px; border-bottom:1px solid #eee; font-size:12px;"><b>Thông báo</b><a href="#" onclick="markAllNotifRead(); return false;">Đánh dấu đã đọc</a></div>';
+        if (!items.length) html += '<div style="padding:12px; font-size:12px; color:#777;">Chưa có thông báo.</div>';
+        items.forEach((n, i) => {
+          html += '<div onclick="openNotif(' + i + ')" style="cursor:pointer; padding:8px 10px; border-bottom:1px solid #f1f5f9; font-size:12px; background:' + (n.unread ? '#fff7ed' : '#fff') + ';">' +
+            '<div>' + esc(n.message) + '</div>' +
+            (n.reason ? '<div style="color:#92400e; margin-top:2px;">Lý do: ' + esc(n.reason) + '</div>' : '') +
+            '<div style="color:#999; margin-top:2px;">' + esc(new Date(n.createdAt).toLocaleString('vi-VN')) + '</div></div>';
+        });
+        panel.innerHTML = html;
+      }
+
+      async function poll() {
+        if (!sessionStorage.getItem('authToken') || typeof currentUser === 'undefined' || !currentUser) return;
+        if (!ensureBell()) return;
+        try {
+          const res = await fetch(API_BASE_URL + '/api/notifications', { headers: headers() });
+          if (!res.ok) return;
+          const data = await res.json();
+          items = data.items || [];
+          render(data.unread || 0);
+        } catch (e) { /* bỏ qua */ }
+      }
+
+      window.markAllNotifRead = async function () {
+        await fetch(API_BASE_URL + '/api/notifications/read', { method: 'PUT', headers: headers(), body: '{}' });
+        poll();
+      };
+
+      window.openNotif = async function (i) {
+        const n = items[i];
+        if (!n) return;
+        await fetch(API_BASE_URL + '/api/notifications/read', { method: 'PUT', headers: headers(), body: JSON.stringify({ id: n._id }) });
+        document.getElementById('notifPanel').style.display = 'none';
+        try { if (typeof window.loadRequests === 'function') await window.loadRequests(); } catch (e) { /* bỏ qua */ }
+        if (typeof window.showDetailModal === 'function') window.showDetailModal(n.requestId);
+        poll();
+      };
+
+      setTimeout(poll, 1500);
+      setInterval(poll, 60000);
+    })();
+  </script>
 </body>
 
 </html>
