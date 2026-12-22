@@ -367,6 +367,11 @@
             </div>
           </div>
 
+          <div id="editReasonBox" class="hidden" style="margin-top: 15px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
+            <label for="editReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
+            <textarea id="editReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+          </div>
+
           <div style="display: flex; gap: 10px; margin-top: 20px;">
             <button type="submit" id="btnSubmitForm"
               style="background-color: #28a745; flex: 2; padding: 12px; font-size: 15px;">Gửi Phiếu Đề Xuất Thanh
@@ -1190,6 +1195,8 @@
       document.getElementById('btnSubmitForm').style.backgroundColor = '#28a745';
       document.getElementById('btnSubmitForm').style.color = 'white';
       document.getElementById('btnCancelEdit').classList.add('hidden');
+      const reasonBoxHide = document.getElementById('editReasonBox');
+      if (reasonBoxHide) reasonBoxHide.classList.add('hidden');
 
       currentEditingAttachments = [];
       if (typeof pendingDriveItems !== 'undefined') {
@@ -1887,6 +1894,10 @@
       document.getElementById('btnSubmitForm').style.backgroundColor = '#ffc107';
       document.getElementById('btnSubmitForm').style.color = 'black';
       document.getElementById('btnCancelEdit').classList.remove('hidden');
+      const reasonBox = document.getElementById('editReasonBox');
+      if (reasonBox) reasonBox.classList.remove('hidden');
+      const reasonInput = document.getElementById('editReasonInput');
+      if (reasonInput) reasonInput.value = '';
 
       const codeInput = document.getElementById('requestCode');
       if (codeInput) codeInput.value = req.requestCode || '';
@@ -3098,9 +3109,11 @@
             ...getActorPayload()
           };
           if (editingId) {
-            const reason = (prompt('Nhập lý do sửa phiếu (bắt buộc):') || '').trim();
+            const reasonEl = document.getElementById('editReasonInput');
+            const reason = (reasonEl ? reasonEl.value : '').trim();
             if (!reason) {
-              alert('Vui lòng nhập lý do sửa phiếu!');
+              alert('Vui lòng nhập lý do sửa phiếu vào ô "Lý do sửa phiếu" phía dưới form!');
+              if (reasonEl) { reasonEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); reasonEl.focus(); }
               return;
             }
             payload.editReason = reason;
