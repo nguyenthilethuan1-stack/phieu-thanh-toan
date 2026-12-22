@@ -2619,9 +2619,77 @@
       }
     }
 
+    let currentPreviewRotation = 0;
+
+    function applyPreviewRotation() {
+      const viewport = document.getElementById('previewViewport');
+      const iframeWrap = document.getElementById('previewIframeWrap');
+      const iframe = document.getElementById('previewIframe');
+      const img = document.getElementById('previewImage');
+      const resetBtn = document.getElementById('modalRotateResetBtn');
+
+      const normDeg = ((currentPreviewRotation % 360) + 360) % 360;
+      const isSideways = normDeg === 90 || normDeg === 270;
+
+      if (resetBtn) {
+        resetBtn.textContent = normDeg === 0 ? '↺ Đặt lại' : '↺ Đặt lại (' + normDeg + '°)';
+      }
+
+      const vw = viewport && viewport.clientWidth > 0 ? viewport.clientWidth : Math.floor(window.innerWidth * 0.88);
+      const vh = viewport && viewport.clientHeight > 0 ? viewport.clientHeight : Math.floor(window.innerHeight * 0.78);
+      const innerW = Math.max(240, vw - 40);
+      const innerH = Math.max(240, vh - 40);
+
+      if (img) {
+        img.style.transform = currentPreviewRotation ? 'rotate(' + currentPreviewRotation + 'deg)' : '';
+        if (isSideways) {
+          img.style.maxWidth = innerH + 'px';
+          img.style.maxHeight = innerW + 'px';
+        } else {
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
+        }
+      }
+
+      if (iframe && iframeWrap) {
+        const iframeVisible = iframe.style.display !== 'none';
+        iframeWrap.style.display = iframeVisible ? 'flex' : 'none';
+        iframe.style.transform = currentPreviewRotation ? 'rotate(' + currentPreviewRotation + 'deg)' : '';
+        if (isSideways) {
+          iframeWrap.style.width = innerW + 'px';
+          iframeWrap.style.height = innerH + 'px';
+          iframe.style.width = innerH + 'px';
+          iframe.style.height = innerW + 'px';
+        } else {
+          iframeWrap.style.width = '100%';
+          iframeWrap.style.height = '100%';
+          iframe.style.width = '100%';
+          iframe.style.height = '100%';
+        }
+      }
+    }
+
+    window.rotatePreviewFile = function (deltaDeg) {
+      currentPreviewRotation = (currentPreviewRotation + Number(deltaDeg || 0)) % 360;
+      applyPreviewRotation();
+    };
+
+    window.resetPreviewRotation = function () {
+      currentPreviewRotation = 0;
+      applyPreviewRotation();
+    };
+
+    window.addEventListener('resize', function () {
+      const modal = document.getElementById('filePreviewModal');
+      if (modal && modal.style.display === 'flex' && currentPreviewRotation !== 0) {
+        applyPreviewRotation();
+      }
+    });
+
     function renderCurrentModalFile() {
       const file = currentModalFiles[currentFileIndex];
       if (!file) return;
+      currentPreviewRotation = 0;
 
       const iframe = document.getElementById('previewIframe');
       const img = document.getElementById('previewImage');
@@ -2681,6 +2749,9 @@
         iframe.removeAttribute('src');
         iframe.removeAttribute('srcdoc');
       }
+      const iframeWrap = document.getElementById('previewIframeWrap');
+      if (iframeWrap) iframeWrap.style.display = 'none';
+      applyPreviewRotation();
 
       const rawTargetName = String(
         file.name || file.fileName || file.originalName || file.title || ''
@@ -2724,9 +2795,11 @@
             if (iframe && imgUrl) {
               iframe.style.display = 'block';
               iframe.src = imgUrl;
+              applyPreviewRotation();
             }
           };
           img.src = imgUrl;
+          applyPreviewRotation();
         }
         return;
       }
@@ -2736,6 +2809,7 @@
         if (iframe) {
           iframe.style.display = 'block';
           iframe.src = dataUrlToBlobUrl(directSrc);
+          applyPreviewRotation();
         }
         return;
       }
@@ -2767,6 +2841,7 @@
         iframe.removeAttribute('src');
         iframe.srcdoc = htmlDoc;
         iframe.style.display = 'block';
+        applyPreviewRotation();
         return;
       } else if (isHtmlFile && !directSrc && driveViewUrl) {
         if (iframe) {
@@ -2794,11 +2869,13 @@
       if (iframe && embedUrl) {
         iframe.style.display = 'block';
         iframe.src = embedUrl;
+        applyPreviewRotation();
       }
     }
 
     function closeFilePreviewModal() {
       const modal = document.getElementById('filePreviewModal');
+      if (typeof window.resetPreviewRotation === 'function') window.resetPreviewRotation();
       const iframe = document.getElementById('previewIframe');
       const img = document.getElementById('previewImage');
       if (modal) modal.style.display = 'none';
@@ -3527,7 +3604,13 @@
             kèm</span>
           <div id="modalFilesTabs" style="display: flex; gap: 8px;"></div>
         </div>
-        <div style="display: flex; gap: 10px; align-items: center;">
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <button type="button" id="modalRotateLeftBtn" onclick="rotatePreviewFile(-90)"
+            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Xoay trái 90°">⟲ Xoay trái 90°</button>
+          <button type="button" id="modalRotateRightBtn" onclick="rotatePreviewFile(90)"
+            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Xoay phải 90°">⟳ Xoay phải 90°</button>
+          <button type="button" id="modalRotateResetBtn" onclick="resetPreviewRotation()"
+            style="background: #6c757d; color: white; border: 1px solid #868e96; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Đặt lại góc xoay về 0°">↺ Đặt lại</button>
           <button type="button" id="modalPrintBtn" onclick="printCurrentModalFile()"
             style="background: #198754; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">🖨️
             In file</button>
@@ -3539,12 +3622,15 @@
             Đóng</button>
         </div>
       </div>
-      <div
-        style="flex: 1; background: #262626; display: flex; justify-content: center; align-items: center; overflow: auto; position: relative; padding: 20px;">
-        <iframe id="previewIframe"
-          style="width: 100%; height: 100%; border: none; background: white; display: none; border-radius: 4px;"></iframe>
+      <div id="previewViewport"
+        style="flex: 1; background: #262626; display: flex; overflow: auto; position: relative; padding: 20px;">
+        <div id="previewIframeWrap"
+          style="width: 100%; height: 100%; display: none; justify-content: center; align-items: center; margin: auto; flex-shrink: 0; overflow: hidden;">
+          <iframe id="previewIframe"
+            style="width: 100%; height: 100%; border: none; background: white; display: none; border-radius: 4px; flex-shrink: 0; transform-origin: center center; transition: transform 0.2s ease;"></iframe>
+        </div>
         <img id="previewImage"
-          style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none;" />
+          style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none; margin: auto; transform-origin: center center; transition: transform 0.2s ease;" />
       </div>
     </div>
   </div>
