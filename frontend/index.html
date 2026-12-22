@@ -157,6 +157,29 @@
       display: none !important;
     }
 
+    .edit-history-badge {
+      margin-top: 3px;
+      font-size: 10px;
+      color: #b45309;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 1px 6px;
+      display: inline-block;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      font-family: inherit;
+      line-height: 1.4;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .edit-history-badge:hover {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
     .user-info {
       background: #e9ecef;
       padding: 10px 15px;
@@ -1480,7 +1503,7 @@
               <span style="display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 10px; background: ${statusBg}; color: ${statusColor};">
                 ${summaryStatus}
               </span>
-              ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<div title="${String((req.editHistory[req.editHistory.length - 1] || {}).reason || '').replace(/"/g, '&quot;')}" style="margin-top:3px; font-size:10px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:1px 5px; display:inline-block;">✏️ Đã sửa (${req.editHistory.length})</div>` : ''}
+              ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<br><button type="button" class="edit-history-badge" onclick="showEditHistoryModal('${req._id || req.id}')" title="Xem lịch sử sửa phiếu">✏️ Đã sửa (${req.editHistory.length})</button>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
           `;
@@ -1646,41 +1669,6 @@
 
       window.__detailRevisionId = String(req._id || req.id);
       window.__detailRevision = Number(req.revision || 0);
-      const editNoticeHtml = (function () {
-        const hist = Array.isArray(req.editHistory) ? req.editHistory : [];
-        if (!hist.length) return '';
-        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-        const fmtMoney = (n) => Number(n || 0).toLocaleString('vi-VN');
-        const last = hist[hist.length - 1] || {};
-        const before = last.before || {};
-        const changes = [];
-        const cmp = (label, a, b, money) => {
-          const x = money ? fmtMoney(a) : String(a ?? '');
-          const y = money ? fmtMoney(b) : String(b ?? '');
-          if (x !== y) changes.push('<li><b>' + label + ':</b> ' + esc(x) + ' → ' + esc(y) + '</li>');
-        };
-        cmp('Tiêu đề', before.title, req.title);
-        cmp('Tổng tiền', before.amount, req.amount, true);
-        cmp('Loại chi phí', before.costType, req.costType);
-        cmp('Bộ phận', before.department, req.department);
-        cmp('Nhà cung cấp', before.supplierName, req.supplierName);
-        cmp('Tài khoản', before.bankAccount, req.bankAccount);
-        cmp('Diễn giải', before.description, req.description);
-        const bd = Array.isArray(before.details) ? before.details : [];
-        const nd = Array.isArray(req.details) ? req.details : [];
-        if (bd.length !== nd.length) changes.push('<li><b>Số dòng chứng từ:</b> ' + bd.length + ' → ' + nd.length + '</li>');
-        else if (JSON.stringify(bd.map((d) => [d.docNo, d.docDate, d.desc, d.amount])) !== JSON.stringify(nd.map((d) => [d.docNo, d.docDate, d.desc, d.amount]))) changes.push('<li><b>Nội dung chứng từ</b> có thay đổi</li>');
-        const me = String((activeUser && activeUser.username) || '').toLowerCase();
-        const mine = (last.resetApprovers || []).some((a) => a.username && a.username === me);
-        const when = last.editedAt ? new Date(last.editedAt).toLocaleString('vi-VN') : '';
-        return '<div style="margin-top:15px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:4px; font-size:12px; color:#78350f;">' +
-          '<b>✏️ Phiếu đã được sửa ' + hist.length + ' lần.</b> Lần gần nhất: ' + esc(last.editedBy || '') + ' lúc ' + esc(when) + '.<br>' +
-          '<b>Lý do:</b> ' + esc(last.reason || '') +
-          (mine ? '<br><b style="color:#b91c1c;">Bạn đã duyệt phiếu này trước đó. Do phiếu được sửa nên cần duyệt lại từ đầu.</b>' : '') +
-          (changes.length ? '<ul style="margin:6px 0 0 18px; padding:0;">' + changes.join('') + '</ul>' : '') +
-          '</div>';
-      })();
-
       const modalContent = document.getElementById('modalBodyContent');
       if (modalContent) {
         modalContent.innerHTML = `
@@ -1708,7 +1696,6 @@
           <div style="text-align: right; margin-top: 10px; font-size: 15px;">
             <strong>Tổng tiền:</strong> <span style="color: #dc3545; font-weight: bold;">${Number(req.amount || 0).toLocaleString('vi-VN')} VNĐ</span>
           </div>
-          ${editNoticeHtml}
           ${approvalBoxHtml}
         `;
       }
@@ -1726,6 +1713,84 @@
         modal.classList.add('hidden');
         modal.style.display = 'none';
       }
+    };
+
+    // --- POPUP LỊCH SỬ SỬA PHIẾU ---
+    window.closeEditHistoryModal = function () {
+      const modal = document.getElementById('editHistoryModal');
+      if (modal) {
+        modal.style.display = 'none';
+      }
+    };
+
+    window.showEditHistoryModal = function (id) {
+      const list = Array.isArray(currentRequests) && currentRequests.length
+        ? currentRequests
+        : (Array.isArray(window.allRequests) ? window.allRequests : []);
+      const req = list.find(r => String(r._id || '') === String(id) || String(r.id || '') === String(id));
+      if (!req) return;
+
+      const hist = Array.isArray(req.editHistory) ? req.editHistory : [];
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+
+      let modal = document.getElementById('editHistoryModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'editHistoryModal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10000; align-items:center; justify-content:center; padding:16px;';
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) window.closeEditHistoryModal();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.style.display === 'flex') {
+            window.closeEditHistoryModal();
+          }
+        });
+        document.body.appendChild(modal);
+      }
+
+      const itemsNewestFirst = hist
+        .map((h, idx) => ({ item: h || {}, seq: idx + 1 }))
+        .reverse();
+
+      let rowsHtml = '';
+      if (!itemsNewestFirst.length) {
+        rowsHtml = '<div style="padding:14px; text-align:center; color:#64748b; font-size:13px;">Chưa có lịch sử sửa phiếu.</div>';
+      } else {
+        rowsHtml = itemsNewestFirst.map(({ item, seq }) => {
+          const when = item.editedAt ? new Date(item.editedAt).toLocaleString('vi-VN') : 'Không rõ';
+          const who = item.editedBy || item.editedByUsername || item.actorUsername || 'Không rõ';
+          const reason = item.reason || '(Không ghi lý do)';
+          return `
+            <div style="border:1px solid #fde68a; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:6px; padding:9px 11px; margin-bottom:8px; font-size:12px; color:#334155;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                <strong style="color:#b45309;">Lần sửa #${seq}</strong>
+                <span style="color:#64748b; font-size:11px;">${esc(when)}</span>
+              </div>
+              <div style="margin-bottom:3px;"><strong>Người sửa:</strong> ${esc(who)}</div>
+              <div style="white-space:pre-wrap; word-break:break-word;"><strong>Lý do sửa:</strong> ${esc(reason)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      modal.innerHTML = `
+        <div style="background:#ffffff; border-radius:8px; width:min(520px, 100%); max-height:80vh; display:flex; flex-direction:column; box-shadow:0 10px 30px rgba(0,0,0,0.2); overflow:hidden;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+            <div style="font-weight:700; font-size:14px; color:#0f172a;">
+              ✏️ Lịch sử sửa phiếu ${req.requestCode ? `<span style="color:#0d6efd;">${esc(req.requestCode)}</span>` : ''}
+            </div>
+            <button type="button" onclick="closeEditHistoryModal()" aria-label="Đóng" style="background:none; border:none; color:#475569; font-size:20px; line-height:1; cursor:pointer; padding:2px 6px; border-radius:4px;">×</button>
+          </div>
+          <div style="padding:12px 14px; overflow-y:auto;">
+            ${rowsHtml}
+          </div>
+        </div>
+      `;
+
+      modal.style.display = 'flex';
     };
 
     // --- XỬ LÝ PHÊ DUYỆT / TỪ CHỐI ---
