@@ -1288,6 +1288,86 @@ app.patch('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentO
 app.post('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 app.patch('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 app.post('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
+
+// Đánh dấu "Đã thanh toán" / "Đã lập lệnh" hàng loạt (CHỈ duy nhất role KT_THANHTOAN)
+async function handleBulkPayment(req, res) {
+  try {
+    if (normKey(req.user && req.user.role) !== 'kt_thanhtoan') {
+      return res.status(403).json({ error: 'Chỉ tài khoản Kế toán thanh toán (KT_THANHTOAN) mới có quyền thao tác hàng loạt!' });
+    }
+    const rawIds = Array.isArray(req.body?.ticketIds)
+      ? req.body.ticketIds
+      : (Array.isArray(req.body?.requestIds) ? req.body.requestIds : []);
+    const uniqueIds = [...new Set(rawIds.map((x) => String(x || '').trim()).filter(Boolean))];
+    if (uniqueIds.length === 0) {
+      return res.status(400).json({ error: 'Vui lòng chọn ít nhất một phiếu!' });
+    }
+
+    const mode = String(req.body?.mode || 'paid').trim().toLowerCase();
+    const todayStr = getVietnamDateAndTime().dateStr;
+    const isPaid = req.body?.isPaid !== undefined ? Boolean(req.body.isPaid) : true;
+    const paidDate = isPaid ? (String(req.body?.paidDate || '').trim() || todayStr) : '';
+    const isPaymentOrderCreated = req.body?.isPaymentOrderCreated !== undefined ? Boolean(req.body.isPaymentOrderCreated) : true;
+    const paymentOrderDate = isPaymentOrderCreated
+      ? (String(req.body?.paymentOrderDate || req.body?.paidDate || '').trim() || todayStr)
+      : '';
+    const paymentOrderNote = String(req.body?.paymentOrderNote || '').trim();
+    const actorDisplay = req.user.fullName || req.user.username || '';
+
+    const succeeded = [];
+    const failed = [];
+
+    for (const id of uniqueIds) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        failed.push({ id, error: 'ID phiếu không hợp lệ' });
+        continue;
+      }
+      try {
+        const doc = await PaymentRequest.findById(id);
+        if (!doc || doc.isDeleted) {
+          failed.push({ id, error: 'Không tìm thấy phiếu' });
+          continue;
+        }
+        // Giữ nguyên status và 6 bước phê duyệt hiện tại
+        if (mode === 'payment_order') {
+          doc.isPaymentOrderCreated = isPaymentOrderCreated;
+          doc.paymentOrderDate = isPaymentOrderCreated ? paymentOrderDate : '';
+          doc.paymentOrderNote = isPaymentOrderCreated ? paymentOrderNote : '';
+          doc.paymentOrderBy = isPaymentOrderCreated ? actorDisplay : '';
+        } else {
+          doc.isPaid = isPaid;
+          doc.paidStatus = isPaid ? 'Đã thanh toán' : 'Chờ thanh toán';
+          doc.paidDate = paidDate;
+        }
+        await doc.save();
+        succeeded.push({ id: String(doc._id), requestCode: doc.requestCode || '' });
+      } catch (itemErr) {
+        failed.push({ id, error: itemErr?.message || 'Lỗi cập nhật phiếu' });
+      }
+    }
+
+    if (succeeded.length > 0) {
+      scheduleAutoBackupOnChange(mode === 'payment_order' ? 'bulk-payment-order' : 'bulk-payment');
+    }
+
+    const actionLabel = mode === 'payment_order'
+      ? (isPaymentOrderCreated ? 'đánh dấu Đã lập lệnh' : 'bỏ đánh dấu Đã lập lệnh')
+      : (isPaid ? 'đánh dấu Đã thanh toán' : 'bỏ đánh dấu Đã thanh toán');
+
+    res.json({
+      message: `Đã ${actionLabel} thành công ${succeeded.length}/${uniqueIds.length} phiếu${failed.length ? ` (${failed.length} phiếu lỗi)` : ''}!`,
+      succeeded,
+      failed,
+      updatedCount: succeeded.length,
+      failedCount: failed.length
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+app.post('/api/tickets/bulk-payment', requireAuthOrLegacy, handleBulkPayment);
+app.post('/api/requests/bulk-payment', requireAuthOrLegacy, handleBulkPayment);
 // Lấy số phiếu tiếp theo theo phòng ban + tháng hiện tại trên toàn bộ database (không lọc theo user)
 app.get('/api/next-request-code', async (req, res) => {
   try {

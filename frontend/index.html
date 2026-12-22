@@ -487,9 +487,22 @@
       <!-- Bảng danh sách phiếu -->
       <div class="container">
         <h3>Danh Sách Phiếu & Tiến Trình Phê Duyệt</h3>
+        <div id="bulkPaymentActionBar" style="display: none; margin-bottom: 10px; padding: 10px 14px; background: #ecfdf5; border: 1px solid #10b981; border-left: 4px solid #059669; border-radius: 6px; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px;">
+          <div id="bulkSelectionSummary" style="color: #065f46; font-weight: 600;"></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <label for="bulkPaidDateInput" style="margin: 0; font-size: 12px; color: #334155; font-weight: 600;">Ngày thanh toán:</label>
+            <input type="date" id="bulkPaidDateInput" style="width: auto; padding: 5px 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px;">
+            <button type="button" id="btnBulkMarkPaid" onclick="openBulkPaymentConfirmModal('paid')" style="background: #198754; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">✅ Đánh dấu đã thanh toán</button>
+            <button type="button" id="btnBulkMarkOrder" onclick="openBulkPaymentConfirmModal('payment_order')" style="background: #ea580c; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">🏦 Đã lập lệnh</button>
+            <button type="button" onclick="clearBulkSelection()" style="background: #6c757d; color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">Bỏ chọn</button>
+          </div>
+        </div>
         <table>
           <thead>
             <tr>
+              <th id="thBulkSelectAll" style="width: 34px; text-align: center; display: none;">
+                <input type="checkbox" id="chkSelectAllPage" onclick="toggleSelectAllRequestsOnPage(this.checked)" title="Chọn tất cả trên trang hiện tại" style="width: 16px; height: 16px; cursor: pointer;">
+              </th>
               <th style="width: 9%;">Số phiếu</th>
               <th style="width: 11%;">Loại phiếu</th>
               <th style="width: 7%;">Ngày tháng</th>
@@ -1379,6 +1392,239 @@
       bar.innerHTML = pageSizeSelectHtml + navHtml;
     }
 
+    // --- THANH TOÁN HÀNG LOẠT (CHỈ DUY NHẤT KT_THANHTOAN) ---
+    let selectedBulkRequestIds = new Set();
+
+    function isBulkPaymentAllowed() {
+      return Boolean(
+        currentUser &&
+        String(currentUser.role || '').trim().toLowerCase() === 'kt_thanhtoan' &&
+        !window.isTrashView
+      );
+    }
+
+    function getSelectedBulkRequests() {
+      const list = Array.isArray(currentRequests) ? currentRequests : [];
+      return list.filter((r) => selectedBulkRequestIds.has(String(r._id || r.id || '')));
+    }
+
+    function syncBulkSelectionUI() {
+      const allowed = isBulkPaymentAllowed();
+      const thAll = document.getElementById('thBulkSelectAll');
+      const chkAll = document.getElementById('chkSelectAllPage');
+      const bar = document.getElementById('bulkPaymentActionBar');
+      const summary = document.getElementById('bulkSelectionSummary');
+      const dateInp = document.getElementById('bulkPaidDateInput');
+
+      if (thAll) thAll.style.display = allowed ? '' : 'none';
+
+      if (!allowed) {
+        selectedBulkRequestIds.clear();
+        if (bar) bar.style.display = 'none';
+        if (chkAll) { chkAll.checked = false; chkAll.indeterminate = false; }
+        return;
+      }
+
+      const pageChks = Array.from(document.querySelectorAll('.bulk-req-chk'));
+      const checkedOnPage = pageChks.filter((el) => el.checked).length;
+      if (chkAll) {
+        chkAll.checked = pageChks.length > 0 && checkedOnPage === pageChks.length;
+        chkAll.indeterminate = checkedOnPage > 0 && checkedOnPage < pageChks.length;
+      }
+
+      const selected = getSelectedBulkRequests();
+      if (!bar) return;
+      if (selected.length === 0) {
+        bar.style.display = 'none';
+        return;
+      }
+
+      if (dateInp && !dateInp.value) {
+        dateInp.value = new Date().toISOString().split('T')[0];
+      }
+      const totalAmt = selected.reduce((s, r) => s + Number(r.amount || 0), 0);
+      if (summary) {
+        summary.innerHTML = `Đã chọn <b>${selected.length}</b> phiếu · Tổng tiền: <span style="color: #dc2626; font-weight: bold;">${totalAmt.toLocaleString('vi-VN')} VNĐ</span>`;
+      }
+      bar.style.display = 'flex';
+    }
+
+    window.toggleBulkSelectRequest = function (id, checked) {
+      const key = String(id || '');
+      if (!key) return;
+      if (checked) selectedBulkRequestIds.add(key);
+      else selectedBulkRequestIds.delete(key);
+      syncBulkSelectionUI();
+    };
+
+    window.toggleSelectAllRequestsOnPage = function (checked) {
+      document.querySelectorAll('.bulk-req-chk').forEach((el) => {
+        const key = String(el.dataset.id || '');
+        el.checked = Boolean(checked);
+        if (key) {
+          if (checked) selectedBulkRequestIds.add(key);
+          else selectedBulkRequestIds.delete(key);
+        }
+      });
+      syncBulkSelectionUI();
+    };
+
+    window.clearBulkSelection = function () {
+      selectedBulkRequestIds.clear();
+      document.querySelectorAll('.bulk-req-chk').forEach((el) => { el.checked = false; });
+      syncBulkSelectionUI();
+    };
+
+    window.closeBulkPaymentConfirmModal = function () {
+      const modal = document.getElementById('bulkPaymentConfirmModal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    window.openBulkPaymentConfirmModal = function (mode = 'paid') {
+      if (!isBulkPaymentAllowed()) {
+        alert('Chỉ tài khoản Kế toán thanh toán (KT_THANHTOAN) mới có quyền thực hiện thao tác này!');
+        return;
+      }
+      const selected = getSelectedBulkRequests();
+      if (!selected.length) {
+        alert('Vui lòng chọn ít nhất một phiếu!');
+        return;
+      }
+      const dateInp = document.getElementById('bulkPaidDateInput');
+      const todayStr = new Date().toISOString().split('T')[0];
+      const chosenDate = (dateInp && dateInp.value) ? dateInp.value : todayStr;
+      const dParts = chosenDate.split('-');
+      const dateVn = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : chosenDate;
+      const totalAmt = selected.reduce((s, r) => s + Number(r.amount || 0), 0);
+      const isOrder = mode === 'payment_order';
+
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+
+      let modal = document.getElementById('bulkPaymentConfirmModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'bulkPaymentConfirmModal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); z-index:10001; align-items:center; justify-content:center; padding:16px;';
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) window.closeBulkPaymentConfirmModal();
+        });
+        document.body.appendChild(modal);
+      }
+
+      const listRows = selected.map((r, idx) => `
+        <tr>
+          <td style="padding: 5px 8px; border: 1px solid #e2e8f0; text-align: center;">${idx + 1}</td>
+          <td style="padding: 5px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #0d6efd; white-space: nowrap;">${esc(r.requestCode || r._id)}</td>
+          <td style="padding: 5px 8px; border: 1px solid #e2e8f0;">${esc(r.generalTitle || r.title || '')}</td>
+          <td style="padding: 5px 8px; border: 1px solid #e2e8f0; text-align: right; white-space: nowrap; font-weight: 600;">${Number(r.amount || 0).toLocaleString('vi-VN')}</td>
+        </tr>
+      `).join('');
+
+      const noteBoxHtml = isOrder
+        ? `<div style="margin-top: 10px;">
+            <label for="bulkOrderNoteInput" style="font-size: 12px; font-weight: bold; color: #334155; display: block; margin-bottom: 4px;">Ghi chú lập lệnh (tùy chọn):</label>
+            <input type="text" id="bulkOrderNoteInput" placeholder="VD: Đợt chuyển khoản ngày ${esc(dateVn)}..." style="width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+          </div>`
+        : '';
+
+      modal.innerHTML = `
+        <div style="background:#ffffff; border-radius:8px; width:min(640px, 100%); max-height:85vh; display:flex; flex-direction:column; box-shadow:0 12px 32px rgba(0,0,0,0.22); overflow:hidden;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #e2e8f0; background:${isOrder ? '#fff7ed' : '#ecfdf5'};">
+            <div style="font-weight:700; font-size:15px; color:${isOrder ? '#9a3412' : '#065f46'};">
+              ${isOrder ? '🏦 Xác nhận đánh dấu Đã lập lệnh hàng loạt' : '✅ Xác nhận đánh dấu Đã thanh toán hàng loạt'}
+            </div>
+            <button type="button" onclick="closeBulkPaymentConfirmModal()" aria-label="Đóng" style="background:none; border:none; color:#475569; font-size:20px; line-height:1; cursor:pointer; padding:2px 6px;">×</button>
+          </div>
+          <div style="padding:14px 16px; overflow-y:auto; font-size:13px; color:#334155;">
+            <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; gap:14px;">
+              <span><strong>Số phiếu:</strong> ${selected.length}</span>
+              <span><strong>Ngày ${isOrder ? 'lập lệnh' : 'thanh toán'}:</strong> ${esc(dateVn)}</span>
+              <span><strong>Tổng tiền:</strong> <span style="color:#dc2626; font-weight:bold;">${totalAmt.toLocaleString('vi-VN')} VNĐ</span></span>
+            </div>
+            <div style="max-height:260px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:4px;">
+              <table style="width:100%; border-collapse:collapse; font-size:12px; margin:0;">
+                <thead>
+                  <tr style="background:#f1f5f9;">
+                    <th style="padding:6px 8px; border:1px solid #e2e8f0; width:36px;">STT</th>
+                    <th style="padding:6px 8px; border:1px solid #e2e8f0;">Mã phiếu</th>
+                    <th style="padding:6px 8px; border:1px solid #e2e8f0;">Nội dung</th>
+                    <th style="padding:6px 8px; border:1px solid #e2e8f0; text-align:right;">Số tiền (VNĐ)</th>
+                  </tr>
+                </thead>
+                <tbody>${listRows}</tbody>
+              </table>
+            </div>
+            ${noteBoxHtml}
+            <div style="margin-top:10px; font-size:12px; color:#64748b;">
+              ℹ️ Tiến trình 6 bước phê duyệt của các phiếu sẽ được giữ nguyên, không bị khóa hay reset.
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:10px; padding:12px 16px; border-top:1px solid #e2e8f0; background:#f8fafc;">
+            <button type="button" onclick="closeBulkPaymentConfirmModal()" style="background:#6c757d; color:#fff; border:none; padding:8px 14px; border-radius:4px; cursor:pointer; font-size:13px;">Hủy</button>
+            <button type="button" id="btnConfirmBulkSubmit" onclick="confirmBulkPaymentSubmit('${isOrder ? 'payment_order' : 'paid'}', '${esc(chosenDate)}')" style="background:${isOrder ? '#ea580c' : '#198754'}; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-size:13px; font-weight:bold;">
+              ${isOrder ? '🏦 Xác nhận Đã lập lệnh' : '✅ Xác nhận Đã thanh toán'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      modal.style.display = 'flex';
+    };
+
+    window.confirmBulkPaymentSubmit = async function (mode, chosenDate) {
+      const selected = getSelectedBulkRequests();
+      if (!selected.length) return;
+      const ticketIds = selected.map((r) => String(r._id || r.id));
+      const submitBtn = document.getElementById('btnConfirmBulkSubmit');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '⏳ Đang xử lý...';
+      }
+
+      try {
+        const body = mode === 'payment_order'
+          ? {
+            mode: 'payment_order',
+            ticketIds,
+            isPaymentOrderCreated: true,
+            paymentOrderDate: chosenDate,
+            paymentOrderNote: (document.getElementById('bulkOrderNoteInput')?.value || '').trim()
+          }
+          : {
+            mode: 'paid',
+            ticketIds,
+            isPaid: true,
+            paidDate: chosenDate
+          };
+
+        const res = await fetch(`${API_BASE_URL}/api/tickets/bulk-payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          let msg = '✅ ' + (data.message || 'Cập nhật hàng loạt thành công!');
+          if (Array.isArray(data.failed) && data.failed.length > 0) {
+            msg += '\nChi tiết lỗi:\n' + data.failed.map((f) => `- ${f.id}: ${f.error}`).join('\n');
+          }
+          alert(msg);
+          closeBulkPaymentConfirmModal();
+          selectedBulkRequestIds.clear();
+          await loadRequests();
+        } else {
+          alert('❌ ' + (data.error || 'Không thể cập nhật hàng loạt!'));
+        }
+      } catch (err) {
+        console.error('Lỗi cập nhật hàng loạt:', err);
+        alert('Không thể kết nối đến máy chủ server!');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    };
+
     window.loadRequests = async function () {
       const tableBody = document.getElementById('requestsTableBody');
       if (!tableBody || !currentUser) return;
@@ -1418,6 +1664,8 @@
           currentRequests = currentRequests.filter((r) => String(r?.department || '').toLowerCase().includes('kỹ thuật'));
         }
         window.allRequests = currentRequests;
+        const validIdSet = new Set(currentRequests.map((r) => String(r._id || r.id || '')));
+        selectedBulkRequestIds.forEach((id) => { if (!validIdSet.has(id)) selectedBulkRequestIds.delete(id); });
         window.renderRequestsTablePage();
       } catch (error) {
         console.error('Lỗi tải danh sách:', error);
@@ -1430,10 +1678,12 @@
 
       tableBody.innerHTML = '';
 
+      const showBulkCol = isBulkPaymentAllowed();
       if (!currentRequests || currentRequests.length === 0) {
         window.allRequests = [];
-        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="${showBulkCol ? 10 : 9}" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
         renderRequestsPaginationBar(0, 1, 0, 0);
+        syncBulkSelectionUI();
         return;
       }
 
@@ -1624,8 +1874,13 @@
             .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
             .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
           : rawTitle;
-        const displayTitle = generalTitleRaw || fallbackTitle;
+        const displayTitle = generalTitleRaw || fallbackTitle;        const rowIdStr = String(req._id || req.id || '');
+        const bulkCheckboxCell = showBulkCol
+          ? `<td style="text-align: center;"><input type="checkbox" class="bulk-req-chk" data-id="${rowIdStr}" ${selectedBulkRequestIds.has(rowIdStr) ? 'checked' : ''} onchange="toggleBulkSelectRequest('${rowIdStr}', this.checked)" style="width: 16px; height: 16px; cursor: pointer;"></td>`
+          : '';
+
         tr.innerHTML = `
+          ${bulkCheckboxCell}
             <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${maPhieuHienThi}</td>
             <td style="text-align: center;">${slipTypeBadge}</td>
             <td style="text-align: center;">${ngayTao}</td>
@@ -1647,6 +1902,7 @@
       });
 
       renderRequestsPaginationBar(totalItems, totalPages, startIdx, endIdx);
+      syncBulkSelectionUI();
     };
 
     // --- LƯU TRẠNG THÁI THANH TOÁN ---
