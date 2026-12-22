@@ -554,7 +554,11 @@ const paymentRequestSchema = new mongoose.Schema({
   paymentBatchId: { type: String, default: '' },
   editHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   approvalTrail: { type: [mongoose.Schema.Types.Mixed], default: [] },
-  revision: { type: Number, default: 0 }
+  revision: { type: Number, default: 0 },
+  postSettlementType: { type: String, default: '' },
+  postSettlementDate: { type: String, default: '' },
+  postSettlementNote: { type: String, default: '' },
+  postSettlementUpdatedBy: { type: String, default: '' }
 });
 const PaymentRequest = mongoose.model('PaymentRequest', paymentRequestSchema);
 function normalizeVnPhone(phone = '') {
@@ -972,6 +976,45 @@ app.post('/api/requests', async (req, res) => {
     res.status(201).json({ message: 'Tạo phiếu thành công!', request: savedRequest });
   } catch (err) {
     console.error('Lỗi khi tạo phiếu:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Xử lý sau duyệt (chi bổ sung / nộp lại / bù trừ): không sửa nội dung phiếu, không reset phê duyệt
+app.put('/api/requests/:id/post-settlement', requireAuthOrLegacy, async (req, res) => {
+  try {
+    const role = normKey(req.user.role);
+    if (role !== 'kt_thanhtoan' && role !== 'admin') {
+      return res.status(403).json({ error: 'Chỉ Kế toán thanh toán hoặc admin mới được cập nhật xử lý sau duyệt!' });
+    }
+    const doc = await PaymentRequest.findById(req.params.id);
+    if (!doc || doc.isDeleted) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
+    }
+    const status = String(doc.status || '');
+    if (/từ chối/i.test(status) || !/(hoàn tất|đã thanh toán|đã quyết toán|5\.)/i.test(status)) {
+      return res.status(400).json({ error: 'Chỉ xử lý sau duyệt được với phiếu đã duyệt xong!' });
+    }
+    const type = String(req.body.type || '').trim();
+    if (!/^[a-z_]{2,40}$/.test(type)) {
+      return res.status(400).json({ error: 'Trạng thái xử lý sau duyệt không hợp lệ!' });
+    }
+    const summaryLine = String(req.body.summaryLine || '').trim();
+    const baseDesc = String(doc.description || '')
+      .split(' | ')
+      .filter((part) => !part.trim().startsWith('Xử lý sau duyệt:'))
+      .join(' | ');
+    doc.postSettlementType = type;
+    doc.postSettlementDate = String(req.body.date || '').trim();
+    doc.postSettlementNote = String(req.body.note || '').trim();
+    doc.postSettlementUpdatedBy = req.user.fullName || req.user.username || '';
+    if (summaryLine) {
+      doc.description = baseDesc ? `${baseDesc} | Xử lý sau duyệt: ${summaryLine}` : `Xử lý sau duyệt: ${summaryLine}`;
+    }
+    await doc.save();
+    scheduleAutoBackupOnChange('post-settlement');
+    res.json({ message: 'Đã cập nhật xử lý sau duyệt!', request: doc });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

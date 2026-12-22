@@ -1651,23 +1651,16 @@
     });
     const summaryLine = noteVal ? `${statusText} - ${noteVal}` : statusText;
 
-    const baseDesc = String(req.description || "")
-      .split(" | ")
-      .filter((part) => !part.trim().startsWith("Xử lý sau duyệt:"))
-      .join(" | ");
-
     const payload = {
-      ...req,
-      postSettlementType: chosen,
-      postSettlementDate: actionDate,
-      postSettlementNote: noteVal,
-      postSettlementUpdatedBy: updatedBy,
-      description: baseDesc ? `${baseDesc} | Xử lý sau duyệt: ${summaryLine}` : `Xử lý sau duyệt: ${summaryLine}`
+      type: chosen,
+      date: actionDate,
+      note: noteVal,
+      summaryLine
     };
 
     if (btnEl) btnEl.disabled = true;
     try {
-      const res = await fetch(`${apiBase}/api/requests/${reqId}`, {
+      const res = await fetch(`${apiBase}/api/requests/${reqId}/post-settlement`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
