@@ -1495,11 +1495,13 @@
           const creatorNameRaw = String(req.createdBy || '').trim();
           const escapedCreator = creatorNameRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const rawTitle = String(req.title || '').trim();
-          const displayTitle = creatorNameRaw
+          const generalTitleRaw = String(req.generalTitle || '').trim();
+          const fallbackTitle = creatorNameRaw
             ? rawTitle
               .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
               .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
             : rawTitle;
+          const displayTitle = generalTitleRaw || fallbackTitle;
           tr.innerHTML = `
             <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${maPhieuHienThi}</td>
             <td style="text-align: center;">${slipTypeBadge}</td>
@@ -3766,7 +3768,7 @@
       alert('File này chưa hỗ trợ bật hộp thoại máy in trực tiếp.');
     }
   </script>
-  <script src="./advance-settlement.js?v=1797910847318"></script>
+  <script src="./advance-settlement.js?v=1797927755928"></script>
 
   <!-- Modal Xem File Chuyên Nghiệp -->
   <div id="filePreviewModal"

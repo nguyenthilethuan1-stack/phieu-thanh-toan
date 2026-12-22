@@ -527,6 +527,7 @@ const attachmentSchema = new mongoose.Schema({
 const paymentRequestSchema = new mongoose.Schema({
   requestCode: { type: String, default: '' },
   title: { type: String, required: true },
+  generalTitle: { type: String, default: '' },
   amount: { type: Number, required: true },
   costType: { type: String, required: true },
   department: { type: String, required: true },
@@ -939,7 +940,7 @@ app.put('/api/users/:username/change-password', async (req, res) => {
 app.post('/api/requests', async (req, res) => {
   try {
     const {
-      title, amount, costType, department, supplierName, bankAccount,
+      title, generalTitle, amount, costType, department, supplierName, bankAccount,
       description, details, attachments, driveAttachments, createdBy, requestCode: preferredCode
     } = req.body;
 
@@ -950,7 +951,9 @@ app.post('/api/requests', async (req, res) => {
       try {
         const newRequest = new PaymentRequest({
           requestCode,
-          title, amount, costType, department, supplierName, bankAccount, description,
+          title,
+          generalTitle: String(generalTitle || '').trim(),
+          amount, costType, department, supplierName, bankAccount, description,
           details: stripBase64FromDetailsForMongo(details || []),
           attachments: sanitizeAttachmentsForMongo(attachments || []),
           createdBy,
@@ -1027,7 +1030,7 @@ app.put('/api/requests/:id/post-settlement', requireAuthOrLegacy, async (req, re
 app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
   try {
     const {
-      title, amount, costType, department, supplierName, bankAccount,
+      title, generalTitle, amount, costType, department, supplierName, bankAccount,
       description, details, attachments
     } = req.body;
     const existingRequest = await PaymentRequest.findById(req.params.id).lean();
@@ -1063,6 +1066,7 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
       previousStatus: existingRequest.status || '',
       before: {
         title: existingRequest.title,
+        generalTitle: existingRequest.generalTitle || '',
         amount: existingRequest.amount,
         costType: existingRequest.costType,
         department: existingRequest.department,
@@ -1078,7 +1082,9 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
       { _id: req.params.id, status: existingRequest.status },
       {
         $set: {
-          title, amount, costType, department, supplierName, bankAccount, description,
+          title,
+          ...(generalTitle !== undefined ? { generalTitle: String(generalTitle || '').trim() } : {}),
+          amount, costType, department, supplierName, bankAccount, description,
           details: cleanedDetails,
           attachments: sanitizeAttachmentsForMongo(attachments || []),
           status: '1. Chờ Trưởng Bộ phận duyệt',

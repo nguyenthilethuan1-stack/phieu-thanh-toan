@@ -106,6 +106,10 @@
   </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
           <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 4px;">
+            <label for="advGeneralTitle">Tiêu đề nội dung chung:</label>
+            <input type="text" id="advGeneralTitle" placeholder="VD: Thanh toán tạm ứng chi phí công tác tháng 12..." required>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 4px;">
             <label for="advRecipientTitle">Kính gửi:</label>
             <input type="text" id="advRecipientTitle" value="Giám đốc Công ty CP đầu tư BVN Quảng Bình" required>
           </div>
@@ -532,6 +536,8 @@
     if (advReasonBoxReset) advReasonBoxReset.style.display = "none";
     const advReasonInputReset = document.getElementById("advEditReasonInput");
     if (advReasonInputReset) advReasonInputReset.value = "";
+    const advGeneralTitleReset = document.getElementById("advGeneralTitle");
+    if (advGeneralTitleReset) advGeneralTitleReset.value = "";
     expenseRowSeq = 0;
     window.pendingDriveItems = [];
 
@@ -586,6 +592,7 @@
     const apiBase = window.API_BASE_URL || "";
     const activeUser = window.currentUser || JSON.parse(sessionStorage.getItem("user") || "{}");
 
+    const generalTitle = document.getElementById("advGeneralTitle")?.value.trim() || "";
     const requesterName = document.getElementById("advRequesterName")?.value.trim() || "";
     const department = document.getElementById("advDepartment")?.value.trim() || activeUser?.department || "";
     const recipientTitle = document.getElementById("advRecipientTitle")?.value.trim() || "";
@@ -597,6 +604,12 @@
     const bankName = document.getElementById("advBankName")?.value.trim() || "";
     const amountInWords = document.getElementById("advAmountInWords")?.value.trim() || amountToVietnameseWords(totals.summaryAmount);
 
+    if (!generalTitle) {
+      alert("Vui lòng nhập Tiêu đề nội dung chung!");
+      const gtEl = document.getElementById("advGeneralTitle");
+      if (gtEl) { gtEl.scrollIntoView({ behavior: "smooth", block: "center" }); gtEl.focus(); }
+      return;
+    }
     if (!requesterName || !department) {
       alert("Vui lòng nhập Họ và tên và chọn Bộ phận!");
       return;
@@ -608,8 +621,9 @@
         : "Tiền mặt";
 
     const firstExpenseDesc = totals.expenseItems.find((x) => x.desc)?.desc || "";
-    const title = firstExpenseDesc
-      ? `Thanh toán tạm ứng - ${requesterName} (${firstExpenseDesc})`
+    const titleSuffix = generalTitle || firstExpenseDesc;
+    const title = titleSuffix
+      ? `Thanh toán tạm ứng - ${requesterName} (${titleSuffix})`
       : `Thanh toán tạm ứng - ${requesterName}`;
 
     const detailsWithAdvanceInfo = [
@@ -658,6 +672,7 @@
     const payload = {
       requestCode: document.getElementById("advRequestCode")?.value.trim() || "",
       title,
+      generalTitle,
       amount: totals.totalSpent,
       costType: "Tạm ứng",
       department,
@@ -768,6 +783,11 @@
       submitBtn.style.color = "black";
     }
 
+    const generalTitleEl = document.getElementById("advGeneralTitle");
+    if (generalTitleEl) {
+      const fallbackFromTitle = String(req.title || "").match(/\((.+)\)$/)?.[1] || "";
+      generalTitleEl.value = String(req.generalTitle || "").trim() || fallbackFromTitle;
+    }
     const requesterEl = document.getElementById("advRequesterName");
     if (requesterEl) requesterEl.value = req.createdBy || "";
 
