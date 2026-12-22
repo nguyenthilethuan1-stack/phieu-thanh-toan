@@ -1159,8 +1159,12 @@
         `;
 
         const children = Array.from(modalContent.children);
+        const paidPendingBanner = modalContent.querySelector("#paidPendingApprovalBanner");
+        const paymentOrderBanner = modalContent.querySelector("#paymentOrderWarningBanner");
         const approvalSection = children.length > 3 ? children[children.length - 1] : null;
         modalContent.innerHTML = customHeaderAndTableHtml;
+        if (paymentOrderBanner) modalContent.insertBefore(paymentOrderBanner, modalContent.firstChild);
+        if (paidPendingBanner) modalContent.insertBefore(paidPendingBanner, modalContent.firstChild);
         const postBox = buildPostSettlementModalBox(req);
         if (postBox) modalContent.appendChild(postBox);
         if (approvalSection && approvalSection.tagName === "DIV" && approvalSection.querySelector("button, textarea, input")) {
