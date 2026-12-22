@@ -167,6 +167,7 @@
       padding: 1px 6px;
       display: inline-block;
       cursor: pointer;
+      white-space: nowrap;
       text-decoration: underline;
       text-underline-offset: 2px;
       font-family: inherit;
@@ -415,17 +416,17 @@
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Từ ngày:</label>
           <input type="date" id="filterStartDate" class="form-control" style="padding: 5px; font-size: 13px;"
-            onchange="loadRequests()">
+            onchange="onFilterChange()">
         </div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Đến ngày:</label>
           <input type="date" id="filterEndDate" class="form-control" style="padding: 5px; font-size: 13px;"
-            onchange="loadRequests()">
+            onchange="onFilterChange()">
         </div>
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Trạng thái:</label>
           <select id="filterStatus" class="form-control" style="padding: 5px; font-size: 13px;"
-            onchange="loadRequests()">
+            onchange="onFilterChange()">
             <option value="">-- Tất cả trạng thái --</option>
             <option value="Chờ duyệt">⏳ Chờ duyệt</option>
             <option value="Chờ thanh toán">💳 Chờ thanh toán</option>
@@ -436,7 +437,7 @@
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Bộ phận:</label>
           <select id="filterDepartment" class="form-control" style="padding: 5px; font-size: 13px;"
-            onchange="loadRequests()">
+            onchange="onFilterChange()">
             <option value="">-- Tất cả bộ phận --</option>
             <option value="Phòng Kỹ Thuật">Phòng Kỹ Thuật</option>
             <option value="Phòng Kinh Doanh">Phòng Kinh Doanh</option>
@@ -448,7 +449,7 @@
         <div>
           <label style="font-size: 12px; color: #555; display: block;">Loại phiếu:</label>
           <select id="filterTemplateType" class="form-control" style="padding: 5px; font-size: 13px;"
-            onchange="loadRequests()">
+            onchange="onFilterChange()">
             <option value="">-- Tất cả loại phiếu --</option>
             <option value="payment">Phiếu đề nghị tạm ứng/thanh toán</option>
             <option value="advance">Giấy đề nghị thanh toán tạm ứng</option>
@@ -497,6 +498,7 @@
           </thead>
           <tbody id="requestsTableBody"></tbody>
         </table>
+        <div id="requestsPaginationBar" style="margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #334155;"></div>
       </div>
     </div>
 
@@ -1249,10 +1251,13 @@
       const endEl = document.getElementById('filterEndDate');
       const statusEl = document.getElementById('filterStatus');
       const deptEl = document.getElementById('filterDepartment');
+      const tplEl = document.getElementById('filterTemplateType');
       if (startEl) startEl.value = '';
       if (endEl) endEl.value = '';
       if (statusEl) statusEl.value = '';
       if (deptEl) deptEl.value = '';
+      if (tplEl) tplEl.value = '';
+      currentRequestsPage = 1;
       loadRequests();
     };
 
@@ -1279,6 +1284,94 @@
 
       return Boolean(managerKey && managerKey === currentUsername);
     }
+    // --- PHÂN TRANG DANH SÁCH PHIẾU ---
+    let currentRequestsPage = 1;
+    let requestsPageSize = 10;
+
+    window.onFilterChange = function () {
+      currentRequestsPage = 1;
+      loadRequests();
+    };
+
+    window.goToRequestsPage = function (page) {
+      const target = parseInt(page, 10) || 1;
+      currentRequestsPage = Math.max(1, target);
+      if (typeof window.renderRequestsTablePage === 'function') {
+        window.renderRequestsTablePage();
+      }
+    };
+
+    window.changeRequestsPageSize = function (val) {
+      requestsPageSize = val === 'all' ? 'all' : (parseInt(val, 10) || 10);
+      currentRequestsPage = 1;
+      if (typeof window.renderRequestsTablePage === 'function') {
+        window.renderRequestsTablePage();
+      }
+    };
+
+    function renderRequestsPaginationBar(totalItems, totalPages, startIdx, endIdx) {
+      const bar = document.getElementById('requestsPaginationBar');
+      if (!bar) return;
+
+      const sizeVal = requestsPageSize === 'all' ? 'all' : String(requestsPageSize);
+      const summaryText = totalItems > 0
+        ? `Hiển thị <b>${startIdx + 1}–${endIdx}</b> / Tổng <b>${totalItems}</b> phiếu`
+        : `Tổng <b>0</b> phiếu`;
+
+      const pageSizeSelectHtml = `
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span>${summaryText}</span>
+          <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
+            <span>Hiển thị:</span>
+            <select id="requestsPageSizeSelect" onchange="changeRequestsPageSize(this.value)" style="width: auto; padding: 4px 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px;">
+              <option value="10" ${sizeVal === '10' ? 'selected' : ''}>10 / trang</option>
+              <option value="20" ${sizeVal === '20' ? 'selected' : ''}>20 / trang</option>
+              <option value="50" ${sizeVal === '50' ? 'selected' : ''}>50 / trang</option>
+              <option value="all" ${sizeVal === 'all' ? 'selected' : ''}>Tất cả</option>
+            </select>
+          </label>
+        </div>
+      `;
+
+      let navHtml = '';
+      if (totalItems > 0 && requestsPageSize !== 'all' && totalPages > 1) {
+        const btnBase = 'padding: 4px 9px; font-size: 12px; border-radius: 4px; cursor: pointer; border: 1px solid #cbd5e1;';
+        const prevDisabled = currentRequestsPage <= 1;
+        const nextDisabled = currentRequestsPage >= totalPages;
+
+        // Build compact page list with ellipsis if many pages
+        const pages = [];
+        for (let i = 1; i <= totalPages; i++) {
+          if (i === 1 || i === totalPages || Math.abs(i - currentRequestsPage) <= 2) {
+            pages.push(i);
+          } else if (pages[pages.length - 1] !== '...') {
+            pages.push('...');
+          }
+        }
+
+        const pageBtns = pages.map((pg) => {
+          if (pg === '...') {
+            return '<span style="padding: 4px 4px; color: #64748b;">…</span>';
+          }
+          const active = pg === currentRequestsPage;
+          const style = active
+            ? btnBase + ' background: #0d6efd; color: #fff; border-color: #0d6efd; font-weight: bold;'
+            : btnBase + ' background: #fff; color: #334155;';
+          return `<button type="button" onclick="goToRequestsPage(${pg})" style="${style}">${pg}</button>`;
+        }).join('');
+
+        navHtml = `
+          <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+            <button type="button" id="btnPrevRequestsPage" onclick="goToRequestsPage(${currentRequestsPage - 1})" ${prevDisabled ? 'disabled' : ''} style="${btnBase} background: ${prevDisabled ? '#f1f5f9' : '#fff'}; color: ${prevDisabled ? '#94a3b8' : '#334155'}; cursor: ${prevDisabled ? 'not-allowed' : 'pointer'};">◀ Trang trước</button>
+            ${pageBtns}
+            <button type="button" id="btnNextRequestsPage" onclick="goToRequestsPage(${currentRequestsPage + 1})" ${nextDisabled ? 'disabled' : ''} style="${btnBase} background: ${nextDisabled ? '#f1f5f9' : '#fff'}; color: ${nextDisabled ? '#94a3b8' : '#334155'}; cursor: ${nextDisabled ? 'not-allowed' : 'pointer'};">Trang sau ▶</button>
+          </div>
+        `;
+      }
+
+      bar.innerHTML = pageSizeSelectHtml + navHtml;
+    }
+
     window.loadRequests = async function () {
       const tableBody = document.getElementById('requestsTableBody');
       if (!tableBody || !currentUser) return;
@@ -1313,15 +1406,38 @@
             return templateTypeFilter === 'advance' ? isAdv : !isAdv;
           });
         }
-        window.allRequests = currentRequests;
-
-        tableBody.innerHTML = '';
-
-        if (!currentRequests || currentRequests.length === 0) {
-          window.allRequests = [];
-          tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
-          return;
+        const userRoleCheckAll = (currentUser.role || '').toLowerCase();
+        if (userRoleCheckAll === 'pgd_sx' || userRoleCheckAll === 'pgdsx') {
+          currentRequests = currentRequests.filter((r) => String(r?.department || '').toLowerCase().includes('kỹ thuật'));
         }
+        window.allRequests = currentRequests;
+        window.renderRequestsTablePage();
+      } catch (error) {
+        console.error('Lỗi tải danh sách:', error);
+      }
+    };
+
+    window.renderRequestsTablePage = function () {
+      const tableBody = document.getElementById('requestsTableBody');
+      if (!tableBody || !currentUser) return;
+
+      tableBody.innerHTML = '';
+
+      if (!currentRequests || currentRequests.length === 0) {
+        window.allRequests = [];
+        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">Không tìm thấy phiếu nào phù hợp với bộ lọc.</td></tr>`;
+        renderRequestsPaginationBar(0, 1, 0, 0);
+        return;
+      }
+
+      const totalItems = currentRequests.length;
+      const totalPages = requestsPageSize === 'all' ? 1 : Math.max(1, Math.ceil(totalItems / requestsPageSize));
+      if (currentRequestsPage > totalPages) currentRequestsPage = totalPages;
+      if (currentRequestsPage < 1) currentRequestsPage = 1;
+
+      const startIdx = requestsPageSize === 'all' ? 0 : (currentRequestsPage - 1) * requestsPageSize;
+      const endIdx = requestsPageSize === 'all' ? totalItems : Math.min(totalItems, startIdx + requestsPageSize);
+      const pageItems = currentRequests.slice(startIdx, endIdx);
 
         function renderStepBox(stepLabel, state) {
           let bg = '#e9ecef', color = '#495057', border = '#ced4da', icon = '➖', text = 'Miễn';
@@ -1338,7 +1454,7 @@
           `;
         }
 
-        currentRequests.forEach((req) => {
+      pageItems.forEach((req) => {
           const dept = req.department || '';
           const isKyThuat = dept.toLowerCase().includes('kỹ thuật');
 
@@ -1377,7 +1493,7 @@
               statusBg = '#cce5ff';
             }
           } else if (isPaidFlag) {
-            paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
+            paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
           }
 
           let s1 = 'duyet', s2 = 'cho', s3 = 'cho', s4 = 'cho', s5 = isKyThuat ? 'cho' : 'mien', s6 = 'cho';
@@ -1510,21 +1626,20 @@
             <td>${displayTitle}</td>
             <td style="text-align: right;">${req.amount ? Number(req.amount).toLocaleString('vi-VN') : '0'}</td>
             <td style="width: auto; white-space: nowrap;">${stepsHTML}</td>
-            <td style="text-align: center;">
-              <span style="display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 10px; background: ${statusBg}; color: ${statusColor};">
+            <td style="text-align: center; white-space: nowrap;">
+              <span style="display: inline-block; white-space: nowrap; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 10px; background: ${statusBg}; color: ${statusColor};">
                 ${summaryStatus}
               </span>
               ${paidWhilePendingBadgeHtml}
-              ${(req.isPaymentOrderCreated && req.paidStatus !== 'Đã thanh toán') ? (function(){ const d = String(req.paymentOrderDate || '').split('T')[0].split('-'); const ddmm = d.length === 3 ? (d[2] + '/' + d[1]) : ''; const tip = ('Đã lập lệnh thanh toán' + (d.length === 3 ? ' ngày ' + d[2] + '/' + d[1] + '/' + d[0] : '') + (req.paymentOrderNote ? ' (' + req.paymentOrderNote + ')' : '')).replace(/"/g, '&quot;'); return `<br><span title="${tip}" style="margin-top:3px; display:inline-block; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#ffedd5; color:#9a3412; border:1px solid #fb923c;">🏦 Đã lập lệnh${ddmm ? ' (' + ddmm + ')' : ''}</span>`; })() : ''}
+              ${(req.isPaymentOrderCreated && req.paidStatus !== 'Đã thanh toán') ? (function(){ const d = String(req.paymentOrderDate || '').split('T')[0].split('-'); const ddmm = d.length === 3 ? (d[2] + '/' + d[1]) : ''; const tip = ('Đã lập lệnh thanh toán' + (d.length === 3 ? ' ngày ' + d[2] + '/' + d[1] + '/' + d[0] : '') + (req.paymentOrderNote ? ' (' + req.paymentOrderNote + ')' : '')).replace(/"/g, '&quot;'); return `<br><span title="${tip}" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#ffedd5; color:#9a3412; border:1px solid #fb923c;">🏦 Đã lập lệnh${ddmm ? ' (' + ddmm + ')' : ''}</span>`; })() : ''}
               ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<br><button type="button" class="edit-history-badge" onclick="showEditHistoryModal('${req._id || req.id}')" title="Xem lịch sử sửa phiếu">✏️ Đã sửa (${req.editHistory.length})</button>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
           `;
           tableBody.appendChild(tr);
-        });
-      } catch (error) {
-        console.error('Lỗi tải danh sách:', error);
-      }
+      });
+
+      renderRequestsPaginationBar(totalItems, totalPages, startIdx, endIdx);
     };
 
     // --- LƯU TRẠNG THÁI THANH TOÁN ---
@@ -3499,6 +3614,7 @@
 
     window.toggleTrashView = function () {
       window.isTrashView = !window.isTrashView;
+      currentRequestsPage = 1;
       const btn = document.getElementById('btnToggleTrash');
       if (btn) {
         btn.style.backgroundColor = window.isTrashView ? '#dc3545' : '#6c757d';
