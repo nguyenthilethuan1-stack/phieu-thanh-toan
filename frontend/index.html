@@ -315,9 +315,14 @@
         <h2 id="formTitleText">Tạo Phiếu Đề Xuất Tạm ứng/Thanh Toán</h2>
         <form id="paymentForm">
           <input type="hidden" id="editingRequestId" value="">
-          <div id="editReasonBox" class="hidden" style="margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
-            <label for="editReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
-            <textarea id="editReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+          <div id="editReasonBox" class="hidden"
+            style="margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
+            <label for="editReasonInput"
+              style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt
+              buộc):</label>
+            <textarea id="editReasonInput" rows="2"
+              placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)"
+              style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
           </div>
 
           <div style="display: flex; gap: 15px;">
@@ -498,7 +503,9 @@
           </thead>
           <tbody id="requestsTableBody"></tbody>
         </table>
-        <div id="requestsPaginationBar" style="margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #334155;"></div>
+        <div id="requestsPaginationBar"
+          style="margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #334155;">
+        </div>
       </div>
     </div>
 
@@ -1439,44 +1446,44 @@
       const endIdx = requestsPageSize === 'all' ? totalItems : Math.min(totalItems, startIdx + requestsPageSize);
       const pageItems = currentRequests.slice(startIdx, endIdx);
 
-        function renderStepBox(stepLabel, state) {
-          let bg = '#e9ecef', color = '#495057', border = '#ced4da', icon = '➖', text = 'Miễn';
-          if (state === 'duyet') { bg = '#d4edda'; color = '#155724'; border = '#c3e6cb'; icon = '✅'; text = 'Đã duyệt'; }
-          else if (state === 'cho') { bg = '#fff3cd'; color = '#856404'; border = '#ffeeba'; icon = '⏳'; text = 'Đang chờ'; }
-          else if (state === 'tu-choi') { bg = '#f8d7da'; color = '#721c24'; border = '#f5c6cb'; icon = '❌'; text = 'Từ chối'; }
-          else if (state === 'mien') { bg = '#f1f3f5'; color = '#adb5bd'; border = '#dee2e6'; icon = '➖'; text = 'Miễn'; }
+      function renderStepBox(stepLabel, state) {
+        let bg = '#e9ecef', color = '#495057', border = '#ced4da', icon = '➖', text = 'Miễn';
+        if (state === 'duyet') { bg = '#d4edda'; color = '#155724'; border = '#c3e6cb'; icon = '✅'; text = 'Đã duyệt'; }
+        else if (state === 'cho') { bg = '#fff3cd'; color = '#856404'; border = '#ffeeba'; icon = '⏳'; text = 'Đang chờ'; }
+        else if (state === 'tu-choi') { bg = '#f8d7da'; color = '#721c24'; border = '#f5c6cb'; icon = '❌'; text = 'Từ chối'; }
+        else if (state === 'mien') { bg = '#f1f3f5'; color = '#adb5bd'; border = '#dee2e6'; icon = '➖'; text = 'Miễn'; }
 
-          return `
+        return `
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 4px; background: ${bg}; color: ${color}; border: 1px solid ${border}; border-radius: 4px; min-width: 60px; text-align: center;">
               <span style="font-size: 8px; font-weight: bold; margin-bottom: 1px; white-space: nowrap;">${stepLabel}</span>
               <span style="font-size: 10px; font-weight: 600; white-space: nowrap;">${icon} ${text}</span>
             </div>
           `;
-        }
+      }
 
       pageItems.forEach((req) => {
-          const dept = req.department || '';
-          const isKyThuat = dept.toLowerCase().includes('kỹ thuật');
+        const dept = req.department || '';
+        const isKyThuat = dept.toLowerCase().includes('kỹ thuật');
 
-          const userRoleCheck = (currentUser.role || '').toLowerCase();
-          if ((userRoleCheck === 'pgd_sx' || userRoleCheck === 'pgdsx') && !isKyThuat) {
-            return;
-          }
+        const userRoleCheck = (currentUser.role || '').toLowerCase();
+        if ((userRoleCheck === 'pgd_sx' || userRoleCheck === 'pgdsx') && !isKyThuat) {
+          return;
+        }
 
-          const ngayTao = req.submittedAt ? req.submittedAt.split('T')[0] : (req.createdAt ? req.createdAt.split('T')[0] : '');
-          const rawStatus = req.status || '';
-          const lowerStatus = rawStatus.toLowerCase();
+        const ngayTao = req.submittedAt ? req.submittedAt.split('T')[0] : (req.createdAt ? req.createdAt.split('T')[0] : '');
+        const rawStatus = req.status || '';
+        const lowerStatus = rawStatus.toLowerCase();
 
-          const isPaidFlag = Boolean(req.isPaid || req.paidStatus === 'Đã thanh toán');
-          const paidParts = String(req.paidDate || '').split('T')[0].split('-');
-          const paidDdMm = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1]) : '';
-          const paidFullVn = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1] + '/' + paidParts[0]) : (req.paidDate || 'N/a');
-          const isCompletedRow = rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán') || rawStatus.includes('hoàn tất');
+        const isPaidFlag = Boolean(req.isPaid || req.paidStatus === 'Đã thanh toán');
+        const paidParts = String(req.paidDate || '').split('T')[0].split('-');
+        const paidDdMm = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1]) : '';
+        const paidFullVn = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1] + '/' + paidParts[0]) : (req.paidDate || 'N/a');
+        const isCompletedRow = rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán') || rawStatus.includes('hoàn tất');
 
-          let summaryStatus = isPaidFlag ? '⏳ Chờ duyệt' : 'Chờ duyệt';
-          let statusColor = '#856404';
-          let statusBg = '#fff3cd';
-          let paidWhilePendingBadgeHtml = '';
+        let summaryStatus = isPaidFlag ? '⏳ Chờ duyệt' : 'Chờ duyệt';
+        let statusColor = '#856404';
+        let statusBg = '#fff3cd';
+        let paidWhilePendingBadgeHtml = '';
 
           if (lowerStatus.includes('từ chối')) {
             summaryStatus = 'Từ chối';
@@ -1496,129 +1503,129 @@
             paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
           }
 
-          let s1 = 'duyet', s2 = 'cho', s3 = 'cho', s4 = 'cho', s5 = isKyThuat ? 'cho' : 'mien', s6 = 'cho';
+        let s1 = 'duyet', s2 = 'cho', s3 = 'cho', s4 = 'cho', s5 = isKyThuat ? 'cho' : 'mien', s6 = 'cho';
 
-          if (lowerStatus.includes('từ chối')) {
-            s1 = 'duyet';
-            if (lowerStatus.includes('kế toán thanh toán') || lowerStatus.includes('kt thanh toán')) {
-              s2 = 'duyet'; s3 = 'tu-choi'; s4 = 'cho'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
-            } else if (lowerStatus.includes('kế toán trưởng') || lowerStatus.includes('ktt')) {
-              s2 = 'duyet'; s3 = 'duyet'; s4 = 'tu-choi'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
-            } else if (lowerStatus.includes('phó giám đốc') || lowerStatus.includes('pgd')) {
-              s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = 'tu-choi'; s6 = 'cho';
-            } else if (lowerStatus.includes('giám đốc') || lowerStatus.includes('giam_doc')) {
-              s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = isKyThuat ? 'duyet' : 'mien'; s6 = 'tu-choi';
-            } else {
-              s2 = 'tu-choi'; s3 = 'cho'; s4 = 'cho'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
-            }
-          } else if (rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán')) {
-            s1 = s2 = s3 = s4 = s5 = s6 = 'duyet';
-            if (!isKyThuat) s5 = 'mien';
-          } else if (rawStatus.includes('2. Chờ KT Thanh toán')) {
-            s1 = 'duyet'; s2 = 'duyet'; s3 = 'cho'; s4 = 'cho'; s5 = 'cho'; s6 = 'cho';
-          } else if (rawStatus.includes('3. Chờ Kế toán trưởng')) {
-            s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'cho'; s5 = 'cho'; s6 = 'cho';
-          } else if (rawStatus.includes('4. Chờ Phó GĐ')) {
-            s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = 'cho'; s6 = 'cho';
-          } else if (rawStatus.includes('4. Chờ Giám đốc')) {
-            s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = isKyThuat ? 'duyet' : 'mien'; s6 = 'cho';
+        if (lowerStatus.includes('từ chối')) {
+          s1 = 'duyet';
+          if (lowerStatus.includes('kế toán thanh toán') || lowerStatus.includes('kt thanh toán')) {
+            s2 = 'duyet'; s3 = 'tu-choi'; s4 = 'cho'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
+          } else if (lowerStatus.includes('kế toán trưởng') || lowerStatus.includes('ktt')) {
+            s2 = 'duyet'; s3 = 'duyet'; s4 = 'tu-choi'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
+          } else if (lowerStatus.includes('phó giám đốc') || lowerStatus.includes('pgd')) {
+            s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = 'tu-choi'; s6 = 'cho';
+          } else if (lowerStatus.includes('giám đốc') || lowerStatus.includes('giam_doc')) {
+            s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = isKyThuat ? 'duyet' : 'mien'; s6 = 'tu-choi';
+          } else {
+            s2 = 'tu-choi'; s3 = 'cho'; s4 = 'cho'; s5 = isKyThuat ? 'cho' : 'mien'; s6 = 'cho';
           }
+        } else if (rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán')) {
+          s1 = s2 = s3 = s4 = s5 = s6 = 'duyet';
+          if (!isKyThuat) s5 = 'mien';
+        } else if (rawStatus.includes('2. Chờ KT Thanh toán')) {
+          s1 = 'duyet'; s2 = 'duyet'; s3 = 'cho'; s4 = 'cho'; s5 = 'cho'; s6 = 'cho';
+        } else if (rawStatus.includes('3. Chờ Kế toán trưởng')) {
+          s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'cho'; s5 = 'cho'; s6 = 'cho';
+        } else if (rawStatus.includes('4. Chờ Phó GĐ')) {
+          s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = 'cho'; s6 = 'cho';
+        } else if (rawStatus.includes('4. Chờ Giám đốc')) {
+          s1 = 'duyet'; s2 = 'duyet'; s3 = 'duyet'; s4 = 'duyet'; s5 = isKyThuat ? 'duyet' : 'mien'; s6 = 'cho';
+        }
 
-          let stepsHTML = `<div style="display: flex; gap: 3px; justify-content: flex-start; align-items: center; flex-wrap: nowrap;">`;
-          stepsHTML += renderStepBox('Lập Phiếu', s1);
-          stepsHTML += renderStepBox('Trưởng BP', s2);
-          stepsHTML += renderStepBox('KT Thanh Toán', s3);
-          stepsHTML += renderStepBox('KT Trưởng', s4);
-          if (isKyThuat) stepsHTML += renderStepBox('PGĐ SX', s5);
-          stepsHTML += renderStepBox('Giám Đốc', s6);
-          stepsHTML += `</div>`;
+        let stepsHTML = `<div style="display: flex; gap: 3px; justify-content: flex-start; align-items: center; flex-wrap: nowrap;">`;
+        stepsHTML += renderStepBox('Lập Phiếu', s1);
+        stepsHTML += renderStepBox('Trưởng BP', s2);
+        stepsHTML += renderStepBox('KT Thanh Toán', s3);
+        stepsHTML += renderStepBox('KT Trưởng', s4);
+        if (isKyThuat) stepsHTML += renderStepBox('PGĐ SX', s5);
+        stepsHTML += renderStepBox('Giám Đốc', s6);
+        stepsHTML += `</div>`;
 
-          const maPhieuHienThi = req.requestCode || '';
-          const roleValue = (currentUser.role || '').toLowerCase();
-          const isRejected = rawStatus.toLowerCase().includes('từ chối');
+        const maPhieuHienThi = req.requestCode || '';
+        const roleValue = (currentUser.role || '').toLowerCase();
+        const isRejected = rawStatus.toLowerCase().includes('từ chối');
 
-          const isWaitingTBP = !isRejected && (
-            rawStatus.includes('1. Chờ Trưởng Bộ phận') ||
-            rawStatus.includes('Chờ Trưởng Bộ phận') ||
-            (!rawStatus.includes('2.') && !rawStatus.includes('3.') && !rawStatus.includes('4.') && !rawStatus.includes('5.'))
-          );
-          const isWaitingKTTT = !isRejected && rawStatus.includes('2. Chờ KT Thanh toán');
-          const isWaitingKTT = !isRejected && rawStatus.includes('3. Chờ Kế toán trưởng');
-          const isWaitingPGD = !isRejected && rawStatus.includes('4. Chờ Phó GĐ');
-          const isWaitingGD = !isRejected && rawStatus.includes('4. Chờ Giám đốc');
+        const isWaitingTBP = !isRejected && (
+          rawStatus.includes('1. Chờ Trưởng Bộ phận') ||
+          rawStatus.includes('Chờ Trưởng Bộ phận') ||
+          (!rawStatus.includes('2.') && !rawStatus.includes('3.') && !rawStatus.includes('4.') && !rawStatus.includes('5.'))
+        );
+        const isWaitingKTTT = !isRejected && rawStatus.includes('2. Chờ KT Thanh toán');
+        const isWaitingKTT = !isRejected && rawStatus.includes('3. Chờ Kế toán trưởng');
+        const isWaitingPGD = !isRejected && rawStatus.includes('4. Chờ Phó GĐ');
+        const isWaitingGD = !isRejected && rawStatus.includes('4. Chờ Giám đốc');
 
-          let canApprove = false;
-          const isDirectManager = isDirectManagerOfRequest(req, currentUser);
+        let canApprove = false;
+        const isDirectManager = isDirectManagerOfRequest(req, currentUser);
 
-          if (roleValue === 'admin') {
-            canApprove = false;
-          } else if (isWaitingTBP && isDirectManager) {
-            canApprove = true;
-          } else if (roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
-            if (isWaitingTBP && roleValue === 'tbp') canApprove = true;
-            else if (isWaitingKTTT && (roleValue === 'kt_thanhtoan' || roleValue.includes('thanhtoan'))) canApprove = true;
-            else if (isWaitingKTT && (roleValue === 'ktt' || roleValue.includes('truong'))) canApprove = true;
-            else if (isWaitingPGD && (roleValue === 'pgd_sx' || roleValue.includes('pgd'))) canApprove = true;
-            else if (isWaitingGD && (roleValue === 'giam_doc' || roleValue.includes('giamdoc'))) canApprove = true;
-          }
+        if (roleValue === 'admin') {
+          canApprove = false;
+        } else if (isWaitingTBP && isDirectManager) {
+          canApprove = true;
+        } else if (roleValue !== 'nhanvien' && roleValue !== 'nhan_vien') {
+          if (isWaitingTBP && roleValue === 'tbp') canApprove = true;
+          else if (isWaitingKTTT && (roleValue === 'kt_thanhtoan' || roleValue.includes('thanhtoan'))) canApprove = true;
+          else if (isWaitingKTT && (roleValue === 'ktt' || roleValue.includes('truong'))) canApprove = true;
+          else if (isWaitingPGD && (roleValue === 'pgd_sx' || roleValue.includes('pgd'))) canApprove = true;
+          else if (isWaitingGD && (roleValue === 'giam_doc' || roleValue.includes('giamdoc'))) canApprove = true;
+        }
 
-          let actionButtonsHTML = '';
-          if (window.isTrashView) {
-            actionButtonsHTML = `
+        let actionButtonsHTML = '';
+        if (window.isTrashView) {
+          actionButtonsHTML = `
     <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
       <button type="button" class="btn btn-sm" onclick="restoreRequest('${req._id || req.id}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Khôi phục">♻️ Khôi phục</button>
       <button type="button" class="btn btn-sm" onclick="hardDeleteRequest('${req._id || req.id}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 5px; border-radius: 3px;" title="Xóa hẳn">🗑️ Xóa hẳn</button>
     </div>
   `;
-          } else {
-            const st = getRequestEditState(req, currentUser);
-            const rid = req._id || req.id;
-            const editBtn = st.canEdit
-              ? `<button type="button" class="btn btn-sm" onclick="editRequest('${rid}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>`
-              : '';
-            const delBtn = st.canDelete
-              ? `<button type="button" class="btn btn-sm" onclick="deleteRequest('${rid}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>`
-              : '';
-            const revokeBtn = canRevokeApproval(req, currentUser)
-              ? `<button type="button" class="btn btn-sm" onclick="revokeApproval('${rid}')" style="background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Thu hồi phê duyệt">↩️ Thu hồi</button>`
-              : '';
-            let mainBtns;
-            if (roleValue === 'admin') {
-              mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
-            } else if (canApprove) {
-              mainBtns = `
+        } else {
+          const st = getRequestEditState(req, currentUser);
+          const rid = req._id || req.id;
+          const editBtn = st.canEdit
+            ? `<button type="button" class="btn btn-sm" onclick="editRequest('${rid}')" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Sửa">✏️ Sửa</button>`
+            : '';
+          const delBtn = st.canDelete
+            ? `<button type="button" class="btn btn-sm" onclick="deleteRequest('${rid}')" style="background-color: #f1f5f9; color: #e11d48; border: 1px solid #fecdd3; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Xóa">🗑️ Xóa</button>`
+            : '';
+          const revokeBtn = canRevokeApproval(req, currentUser)
+            ? `<button type="button" class="btn btn-sm" onclick="revokeApproval('${rid}')" style="background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="Thu hồi phê duyệt">↩️ Thu hồi</button>`
+            : '';
+          let mainBtns;
+          if (roleValue === 'admin') {
+            mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
+          } else if (canApprove) {
+            mainBtns = `
       <button type="button" class="btn btn-sm" onclick="showDetailModal('${rid}')" style="background-color: #198754; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Duyệt">✅ Duyệt</button>
       <button type="button" class="btn btn-sm" onclick="showDetailModal('${rid}')" style="background-color: #dc3545; color: white; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="Từ chối">❌ Từ chối</button>
       <button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #0dcaf0; color: #000; border: none; font-size: 10px; padding: 2px 4px; border-radius: 3px;" title="In phiếu">🖨️ In</button>`;
-            } else {
-              mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
-            }
-            const body = (roleValue === 'admin')
-              ? (delBtn + editBtn + revokeBtn + mainBtns)
-              : (canApprove ? (mainBtns + editBtn + delBtn + revokeBtn) : (editBtn + delBtn + revokeBtn + mainBtns));
-            actionButtonsHTML = `
+          } else {
+            mainBtns = `<button type="button" class="btn btn-sm" onclick="printRequest('${rid}', '${maPhieuHienThi}')" style="background-color: #f1f5f9; color: #0284c7; border: 1px solid #bae6fd; font-size: 10px; padding: 1px 4px; border-radius: 3px;" title="In">🖨️ In</button>`;
+          }
+          const body = (roleValue === 'admin')
+            ? (delBtn + editBtn + revokeBtn + mainBtns)
+            : (canApprove ? (mainBtns + editBtn + delBtn + revokeBtn) : (editBtn + delBtn + revokeBtn + mainBtns));
+          actionButtonsHTML = `
     <div style="display: flex; flex-direction: column; gap: 2px; align-items: stretch;">
       ${body}
     </div>
   `;
-          }
+        }
 
-          const tr = document.createElement('tr');
-          const isAdvanceSlip = String(req.title || '').toLowerCase().startsWith('thanh toán tạm ứng');
-          const slipTypeBadge = isAdvanceSlip
-            ? '<span style="background:#e0f2fe; color:#0369a1; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Thanh toán tạm ứng</span>'
-            : '<span style="background:#f1f5f9; color:#334155; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Đề nghị tạm ứng/thanh toán</span>';
-          const creatorNameRaw = String(req.createdBy || '').trim();
-          const escapedCreator = creatorNameRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const rawTitle = String(req.title || '').trim();
-          const generalTitleRaw = String(req.generalTitle || '').trim();
-          const fallbackTitle = creatorNameRaw
-            ? rawTitle
-              .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
-              .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
-            : rawTitle;
-          const displayTitle = generalTitleRaw || fallbackTitle;
-          tr.innerHTML = `
+        const tr = document.createElement('tr');
+        const isAdvanceSlip = String(req.title || '').toLowerCase().startsWith('thanh toán tạm ứng');
+        const slipTypeBadge = isAdvanceSlip
+          ? '<span style="background:#e0f2fe; color:#0369a1; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Thanh toán tạm ứng</span>'
+          : '<span style="background:#f1f5f9; color:#334155; padding:3px 7px; border-radius:10px; font-size:11px; font-weight:600; display:inline-block;">Đề nghị tạm ứng/thanh toán</span>';
+        const creatorNameRaw = String(req.createdBy || '').trim();
+        const escapedCreator = creatorNameRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rawTitle = String(req.title || '').trim();
+        const generalTitleRaw = String(req.generalTitle || '').trim();
+        const fallbackTitle = creatorNameRaw
+          ? rawTitle
+            .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
+            .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
+          : rawTitle;
+        const displayTitle = generalTitleRaw || fallbackTitle;
+        tr.innerHTML = `
             <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${maPhieuHienThi}</td>
             <td style="text-align: center;">${slipTypeBadge}</td>
             <td style="text-align: center;">${ngayTao}</td>
@@ -1636,7 +1643,7 @@
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
           `;
-          tableBody.appendChild(tr);
+        tableBody.appendChild(tr);
       });
 
       renderRequestsPaginationBar(totalItems, totalPages, startIdx, endIdx);
@@ -3900,11 +3907,14 @@
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <button type="button" id="modalRotateLeftBtn" onclick="rotatePreviewFile(-90)"
-            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Xoay trái 90°">⟲ Xoay trái 90°</button>
+            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;"
+            title="Xoay trái 90°">⟲ Xoay trái 90°</button>
           <button type="button" id="modalRotateRightBtn" onclick="rotatePreviewFile(90)"
-            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Xoay phải 90°">⟳ Xoay phải 90°</button>
+            style="background: #495057; color: white; border: 1px solid #6c757d; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;"
+            title="Xoay phải 90°">⟳ Xoay phải 90°</button>
           <button type="button" id="modalRotateResetBtn" onclick="resetPreviewRotation()"
-            style="background: #6c757d; color: white; border: 1px solid #868e96; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;" title="Đặt lại góc xoay về 0°">↺ Đặt lại</button>
+            style="background: #6c757d; color: white; border: 1px solid #868e96; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;"
+            title="Đặt lại góc xoay về 0°">↺ Đặt lại</button>
           <button type="button" id="modalPrintBtn" onclick="printCurrentModalFile()"
             style="background: #198754; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">🖨️
             In file</button>
@@ -3926,7 +3936,9 @@
         </div>
         <img id="previewImage"
           style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none; margin: auto; transform-origin: center center; transition: transform 0.2s ease;" />
-        <div id="previewEmptyMsg" style="display: none; color: #f8fafc; background: rgba(255,255,255,0.08); border: 1px solid #555; border-radius: 8px; padding: 20px 24px; text-align: center; margin: auto; max-width: 460px; font-size: 14px; line-height: 1.6;"></div>
+        <div id="previewEmptyMsg"
+          style="display: none; color: #f8fafc; background: rgba(255,255,255,0.08); border: 1px solid #555; border-radius: 8px; padding: 20px 24px; text-align: center; margin: auto; max-width: 460px; font-size: 14px; line-height: 1.6;">
+        </div>
       </div>
     </div>
   </div>
@@ -4077,7 +4089,7 @@
 
       // Thêm nút vào thanh công cụ cho đúng role
       function addButton() {
-        if (!currentUser || !VIEW_ROLES.includes(role()) || document.getElementById('btnPaymentBatch')) return;
+        if (typeof currentUser === 'undefined' || !currentUser || !VIEW_ROLES.includes(role()) || document.getElementById('btnPaymentBatch')) return;
         const anchor = document.getElementById('btnExportExcel');
         if (!anchor) return;
         const b = document.createElement('button');
