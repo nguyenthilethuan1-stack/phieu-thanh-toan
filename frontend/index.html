@@ -291,6 +291,11 @@
         <h2 id="formTitleText">Tạo Phiếu Đề Xuất Tạm ứng/Thanh Toán</h2>
         <form id="paymentForm">
           <input type="hidden" id="editingRequestId" value="">
+          <div id="editReasonBox" class="hidden" style="margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
+            <label for="editReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
+            <textarea id="editReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+          </div>
+
           <div style="display: flex; gap: 15px;">
             <div class="form-group" style="flex: 2;">
               <div class="form-group" style="margin-bottom: 15px;">
@@ -365,11 +370,6 @@
                 style="color: #d9534f; font-size: 16px; font-weight: bold;">0</span> VNĐ</div>
             <div style="margin-top: 5px;"><b>Bằng chữ:</b> <i id="lblAmountInWords" style="color: #333;">Không đồng</i>
             </div>
-          </div>
-
-          <div id="editReasonBox" class="hidden" style="margin-top: 15px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
-            <label for="editReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
-            <textarea id="editReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
           </div>
 
           <div style="display: flex; gap: 10px; margin-top: 20px;">
@@ -1897,7 +1897,7 @@
       const reasonBox = document.getElementById('editReasonBox');
       if (reasonBox) reasonBox.classList.remove('hidden');
       const reasonInput = document.getElementById('editReasonInput');
-      if (reasonInput) reasonInput.value = '';
+      if (reasonInput) { reasonInput.value = ''; setTimeout(() => reasonInput.focus({ preventScroll: true }), 50); }
 
       const codeInput = document.getElementById('requestCode');
       if (codeInput) codeInput.value = req.requestCode || '';
@@ -3448,7 +3448,7 @@
       alert('File này chưa hỗ trợ bật hộp thoại máy in trực tiếp.');
     }
   </script>
-  <script src="./advance-settlement.js"></script>
+  <script src="./advance-settlement.js?v=1797910847318"></script>
 
   <!-- Modal Xem File Chuyên Nghiệp -->
   <div id="filePreviewModal"

@@ -86,6 +86,11 @@
   function buildFormHtml() {
     return `
       <form id="advanceSettlementForm" style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 18px; background: #ffffff;">
+        <div id="advEditReasonBox" style="display: none; margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
+          <label for="advEditReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
+          <textarea id="advEditReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+        </div>
+
   <div style="border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px;">
     <div style="font-size: 12px; font-weight: bold; color: #475569; text-transform: uppercase;">
       Công ty CP đầu tư BVN Quảng Bình
@@ -251,11 +256,6 @@
           <div style="background: #f8fafc; padding: 8px 4px; border-radius: 4px;">KT THANH TOÁN</div>
           <div style="background: #f8fafc; padding: 8px 4px; border-radius: 4px;">TRƯỞNG BỘ PHẬN</div>
           <div style="background: #f8fafc; padding: 8px 4px; border-radius: 4px;">NGƯỜI ĐỀ NGHỊ</div>
-        </div>
-
-        <div id="advEditReasonBox" style="display: none; margin-top: 15px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
-          <label for="advEditReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
-          <textarea id="advEditReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
         </div>
 
         <div style="display: flex; gap: 10px; margin-top: 18px;">
@@ -751,7 +751,10 @@
     editingAdvanceRequestId = String(req._id || req.id || "");
     window.switchCreateTemplateMode("advance");
     const advReasonBox = document.getElementById("advEditReasonBox");
-    if (advReasonBox) advReasonBox.style.display = "block";
+    if (advReasonBox) {
+      advReasonBox.style.display = "block";
+      setTimeout(() => { const el = document.getElementById("advEditReasonInput"); if (el) el.focus({ preventScroll: true }); }, 50);
+    }
     const advReasonInput = document.getElementById("advEditReasonInput");
     if (advReasonInput) advReasonInput.value = "";
 
