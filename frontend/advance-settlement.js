@@ -506,7 +506,7 @@
 
     const wordsInput = document.getElementById("advAmountInWords");
     if (wordsInput) {
-      if (overwriteWords || !wordsInput.dataset.manualEdited || wordsInput.value.trim() === "") {
+      if (overwriteWords || wordsInput.dataset.manualEdited !== "true" || wordsInput.value.trim() === "") {
         wordsInput.value = amountToVietnameseWords(totals.summaryAmount);
         wordsInput.dataset.manualEdited = "false";
       }
