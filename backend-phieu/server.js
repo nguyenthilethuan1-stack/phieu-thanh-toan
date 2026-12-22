@@ -536,6 +536,7 @@ const paymentRequestSchema = new mongoose.Schema({
   details: [paymentDetailSchema],
   attachments: [attachmentSchema],
   status: { type: String, default: '1. Chờ Trưởng Bộ phận duyệt' },
+  isPaid: { type: Boolean, default: false },
   paidStatus: { type: String, default: 'Chờ thanh toán' },
   paidDate: { type: String, default: '' },
   comment: { type: String, default: '' },
@@ -558,7 +559,11 @@ const paymentRequestSchema = new mongoose.Schema({
   postSettlementType: { type: String, default: '' },
   postSettlementDate: { type: String, default: '' },
   postSettlementNote: { type: String, default: '' },
-  postSettlementUpdatedBy: { type: String, default: '' }
+  postSettlementUpdatedBy: { type: String, default: '' },
+  isPaymentOrderCreated: { type: Boolean, default: false },
+  paymentOrderDate: { type: String, default: '' },
+  paymentOrderNote: { type: String, default: '' },
+  paymentOrderBy: { type: String, default: '' }
 });
 const PaymentRequest = mongoose.model('PaymentRequest', paymentRequestSchema);
 function normalizeVnPhone(phone = '') {
@@ -1212,21 +1217,71 @@ app.put('/api/users/:id', async (req, res) => {
 
 app.put('/api/requests/:id/paid-status', requireAuthOrLegacy, async (req, res) => {
   try {
-    const { paidStatus, paidDate } = req.body;
-    const updatedRequest = await PaymentRequest.findByIdAndUpdate(
-      req.params.id,
-      { paidStatus, paidDate },
-      { new: true }
-    );
-    if (!updatedRequest) {
+    if (normKey(req.user && req.user.role) !== 'kt_thanhtoan') {
+      return res.status(403).json({ error: 'Chỉ tài khoản Kế toán thanh toán (KT_THANHTOAN) mới có quyền cập nhật trạng thái thanh toán!' });
+    }
+    const existing = await PaymentRequest.findById(req.params.id);
+    if (!existing || existing.isDeleted) {
       return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
     }
+    const isPaid = req.body.isPaid !== undefined
+      ? Boolean(req.body.isPaid)
+      : req.body.paidStatus === 'Đã thanh toán';
+    const paidStatus = isPaid ? 'Đã thanh toán' : 'Chờ thanh toán';
+    const paidDate = isPaid
+      ? (String(req.body.paidDate || '').trim() || getVietnamDateAndTime().dateStr)
+      : '';
+
+    // Không sửa status hay các mốc duyệt để 6 bước phê duyệt vẫn tiếp tục bình thường
+    existing.isPaid = isPaid;
+    existing.paidStatus = paidStatus;
+    existing.paidDate = paidDate;
+    await existing.save();
+
     scheduleAutoBackupOnChange('paid-status');
-    res.json({ message: 'Cập nhật trạng thái thanh toán thành công!', request: updatedRequest });
+    res.json({ message: 'Cập nhật trạng thái thanh toán thành công!', request: existing });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Đánh dấu / bỏ đánh dấu "Đã lập lệnh thanh toán" (CHỈ duy nhất role KT_THANHTOAN)
+async function handlePaymentOrderUpdate(req, res) {
+  try {
+    if (normKey(req.user && req.user.role) !== 'kt_thanhtoan') {
+      return res.status(403).json({ error: 'Chỉ tài khoản Kế toán thanh toán (KT_THANHTOAN) mới có quyền đánh dấu lập lệnh thanh toán!' });
+    }
+    const doc = await PaymentRequest.findById(req.params.id);
+    if (!doc || doc.isDeleted) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán!' });
+    }
+    const marked = Boolean(req.body && req.body.isPaymentOrderCreated);
+    if (marked) {
+      doc.isPaymentOrderCreated = true;
+      doc.paymentOrderDate = String(req.body.paymentOrderDate || '').trim() || getVietnamDateAndTime().dateStr;
+      doc.paymentOrderNote = String(req.body.paymentOrderNote || '').trim();
+      doc.paymentOrderBy = req.user.fullName || req.user.username || '';
+    } else {
+      doc.isPaymentOrderCreated = false;
+      doc.paymentOrderDate = '';
+      doc.paymentOrderNote = '';
+      doc.paymentOrderBy = '';
+    }
+    await doc.save();
+    scheduleAutoBackupOnChange('payment-order');
+    res.json({
+      message: marked ? 'Đã đánh dấu lập lệnh thanh toán!' : 'Đã bỏ đánh dấu lập lệnh thanh toán!',
+      request: doc
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+app.patch('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
+app.post('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
+app.patch('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
+app.post('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 // Lấy số phiếu tiếp theo theo phòng ban + tháng hiện tại trên toàn bộ database (không lọc theo user)
 app.get('/api/next-request-code', async (req, res) => {
   try {
@@ -1752,7 +1807,7 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
           if (next === code) throw e;
           code = next;
           await PaymentRequest.updateMany({ _id: { $in: claimed } }, { $set: { paymentBatchId: code } });
-          items.forEach(() => {});
+          items.forEach(() => { });
         } else throw e;
       }
     }
@@ -1761,7 +1816,7 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
     res.status(201).json({ message: 'Đã tạo đợt trình thanh toán!', batch });
   } catch (err) {
     if (claimed.length) {
-      await PaymentRequest.updateMany({ _id: { $in: claimed } }, { $set: { paymentBatchId: '' } }).catch(() => {});
+      await PaymentRequest.updateMany({ _id: { $in: claimed } }, { $set: { paymentBatchId: '' } }).catch(() => { });
     }
     res.status(err.status || 500).json({ error: err.message });
   }

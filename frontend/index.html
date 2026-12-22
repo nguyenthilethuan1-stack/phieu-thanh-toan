@@ -1351,17 +1351,24 @@
           const rawStatus = req.status || '';
           const lowerStatus = rawStatus.toLowerCase();
 
-          let summaryStatus = 'Chờ duyệt';
+          const isPaidFlag = Boolean(req.isPaid || req.paidStatus === 'Đã thanh toán');
+          const paidParts = String(req.paidDate || '').split('T')[0].split('-');
+          const paidDdMm = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1]) : '';
+          const paidFullVn = paidParts.length === 3 ? (paidParts[2] + '/' + paidParts[1] + '/' + paidParts[0]) : (req.paidDate || 'N/a');
+          const isCompletedRow = rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán') || rawStatus.includes('hoàn tất');
+
+          let summaryStatus = isPaidFlag ? '⏳ Chờ duyệt' : 'Chờ duyệt';
           let statusColor = '#856404';
           let statusBg = '#fff3cd';
+          let paidWhilePendingBadgeHtml = '';
 
           if (lowerStatus.includes('từ chối')) {
             summaryStatus = 'Từ chối';
             statusColor = '#721c24';
             statusBg = '#f8d7da';
-          } else if (rawStatus.includes('5. Đã hoàn tất') || rawStatus.includes('Đã thanh toán') || rawStatus.includes('hoàn tất')) {
-            if (req.paidStatus === 'Đã thanh toán') {
-              summaryStatus = `Đã thanh toán (${req.paidDate || 'N/a'})`;
+          } else if (isCompletedRow) {
+            if (isPaidFlag) {
+              summaryStatus = `✅ Đã thanh toán (${paidDdMm || req.paidDate || 'N/a'})`;
               statusColor = '#155724';
               statusBg = '#d4edda';
             } else {
@@ -1369,6 +1376,8 @@
               statusColor = '#004085';
               statusBg = '#cce5ff';
             }
+          } else if (isPaidFlag) {
+            paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
           }
 
           let s1 = 'duyet', s2 = 'cho', s3 = 'cho', s4 = 'cho', s5 = isKyThuat ? 'cho' : 'mien', s6 = 'cho';
@@ -1503,6 +1512,8 @@
               <span style="display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 10px; background: ${statusBg}; color: ${statusColor};">
                 ${summaryStatus}
               </span>
+              ${paidWhilePendingBadgeHtml}
+              ${(req.isPaymentOrderCreated && req.paidStatus !== 'Đã thanh toán') ? (function(){ const d = String(req.paymentOrderDate || '').split('T')[0].split('-'); const ddmm = d.length === 3 ? (d[2] + '/' + d[1]) : ''; const tip = ('Đã lập lệnh thanh toán' + (d.length === 3 ? ' ngày ' + d[2] + '/' + d[1] + '/' + d[0] : '') + (req.paymentOrderNote ? ' (' + req.paymentOrderNote + ')' : '')).replace(/"/g, '&quot;'); return `<br><span title="${tip}" style="margin-top:3px; display:inline-block; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#ffedd5; color:#9a3412; border:1px solid #fb923c;">🏦 Đã lập lệnh${ddmm ? ' (' + ddmm + ')' : ''}</span>`; })() : ''}
               ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<br><button type="button" class="edit-history-badge" onclick="showEditHistoryModal('${req._id || req.id}')" title="Xem lịch sử sửa phiếu">✏️ Đã sửa (${req.editHistory.length})</button>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
@@ -1519,21 +1530,22 @@
       const chkIsPaid = document.getElementById('chkIsPaid');
       const inputPaidDate = document.getElementById('inputPaidDate');
 
-      const paidStatus = chkIsPaid && chkIsPaid.checked ? 'Đã thanh toán' : 'Chờ thanh toán';
+      const isPaid = Boolean(chkIsPaid && chkIsPaid.checked);
+      const paidStatus = isPaid ? 'Đã thanh toán' : 'Chờ thanh toán';
       const paidDate = inputPaidDate ? inputPaidDate.value : '';
 
       try {
         const response = await fetch(`${API_BASE_URL}/api/requests/${id}/paid-status`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paidStatus, paidDate })
+          body: JSON.stringify({ isPaid, paidStatus, paidDate })
         });
 
         const result = await response.json();
         if (response.ok) {
-          alert('Cập nhật trạng thái thanh toán thành công!');
-          closeDetailModal();
-          loadRequests();
+          alert('✅ Cập nhật trạng thái thanh toán thành công!');
+          await loadRequests();
+          showDetailModal(id);
         } else {
           alert('Lỗi: ' + (result.error || 'Không thể cập nhật'));
         }
@@ -1544,6 +1556,36 @@
     };
 
     // --- XEM CHI TIẾT VÀ DUYỆT PHIẾU MODAL ---
+    // --- ĐÁNH DẤU ĐÃ LẬP LỆNH THANH TOÁN (CHỈ KT_THANHTOAN) ---
+    window.updatePaymentOrderAction = async function (id) {
+      const chk = document.getElementById('chkPaymentOrder');
+      const dateInp = document.getElementById('inputPaymentOrderDate');
+      const noteInp = document.getElementById('inputPaymentOrderNote');
+
+      const isPaymentOrderCreated = Boolean(chk && chk.checked);
+      const paymentOrderDate = dateInp ? dateInp.value : '';
+      const paymentOrderNote = noteInp ? noteInp.value.trim() : '';
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/requests/${id}/payment-order`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isPaymentOrderCreated, paymentOrderDate, paymentOrderNote })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok) {
+          alert('✅ ' + (result.message || 'Đã cập nhật trạng thái lập lệnh thanh toán!'));
+          await loadRequests();
+          showDetailModal(id);
+        } else {
+          alert('❌ ' + (result.error || 'Không thể cập nhật trạng thái lập lệnh thanh toán!'));
+        }
+      } catch (err) {
+        console.error('Lỗi cập nhật lập lệnh thanh toán:', err);
+        alert('Không thể kết nối máy chủ!');
+      }
+    };
+
     window.showDetailModal = function (id) {
       const req = currentRequests.find(r => (r._id === id) || (r.id === id));
       if (!req) return;
@@ -1614,14 +1656,15 @@
         }
       }
 
-      const isKtOrAdmin = userRole.includes('kt') || userRole.includes('thanh_toan') || userRole.includes('thanhtoan') || userRole === 'admin';
+      const isExactKtThanhToan = userRole === 'kt_thanhtoan';
+      const isPaidFlag = Boolean(req.isPaid || req.paidStatus === 'Đã thanh toán');
 
       const todayStr = new Date().toISOString().split('T')[0];
       const currentPaidDate = req.paidDate || todayStr;
-      const isPaidChecked = req.paidStatus === 'Đã thanh toán' ? 'checked' : '';
+      const isPaidChecked = isPaidFlag ? 'checked' : '';
 
       let paymentCheckboxSection = '';
-      if (isKtOrAdmin) {
+      if (isExactKtThanhToan) {
         paymentCheckboxSection = `
           <div style="margin-top: 15px; padding-top: 12px; border-top: 1px dashed #ccc; display: flex; gap: 15px; align-items: center;">
             <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: normal; color: #084298;">
@@ -1633,6 +1676,51 @@
             </div>
             <div style="align-self: flex-end;">
               <button type="button" onclick="updatePaidStatusAction('${req._id || req.id}')" style="background: #0dcaf0; color: #000; border: none; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: bold;">💾 Lưu TT</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+      const fmtDateVnFull = (dStr) => {
+        const parts = String(dStr || '').split('T')[0].split('-');
+        return parts.length === 3 ? (parts[2] + '/' + parts[1] + '/' + parts[0]) : String(dStr || '');
+      };
+
+      const paidPendingBannerHtml = (isPaidFlag && !isCompleted && !isRejected)
+        ? `<div id="paidPendingApprovalBanner" style="margin: 10px 0 14px 0; padding: 10px 12px; background: #ecfeff; border: 1px solid #0ea5e9; border-left: 4px solid #0284c7; border-radius: 5px; color: #0c4a6e; font-size: 13px; font-weight: 600;">
+            ℹ️ Phiếu đã thanh toán ngày ${escHtml(fmtDateVnFull(req.paidDate) || 'N/a')} (đang chờ hoàn tất phê duyệt) — không thanh toán lại
+          </div>`
+        : '';
+
+      const paymentOrderBannerHtml = req.isPaymentOrderCreated
+        ? `<div id="paymentOrderWarningBanner" style="margin: 10px 0 14px 0; padding: 10px 12px; background: #fff7ed; border: 1px solid #fb923c; border-left: 4px solid #ea580c; border-radius: 5px; color: #9a3412; font-size: 13px; font-weight: 600;">
+            ⚠️ Đã lập lệnh thanh toán ngày ${escHtml(fmtDateVnFull(req.paymentOrderDate) || 'N/a')}${req.paymentOrderNote ? ' (' + escHtml(req.paymentOrderNote) + ')' : ''} — tránh thanh toán lần 2
+          </div>`
+        : '';
+
+      let paymentOrderSection = '';
+      if (isExactKtThanhToan) {
+        const poChecked = req.isPaymentOrderCreated ? 'checked' : '';
+        const poDate = req.paymentOrderDate || todayStr;
+        const poNote = escHtml(req.paymentOrderNote || '');
+        paymentOrderSection = `
+          <div id="paymentOrderControlBox" style="margin-top: 15px; padding: 12px; background: #fff7ed; border: 1px dashed #fb923c; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: bold; color: #9a3412; margin: 0; padding-bottom: 6px;">
+              <input type="checkbox" id="chkPaymentOrder" ${poChecked} style="width: 18px; height: 18px;"> 🏦 Đã lập lệnh thanh toán
+            </label>
+            <div style="min-width: 140px;">
+              <label for="inputPaymentOrderDate" style="font-size: 12px; margin-bottom: 2px; display: block; color: #333;">Ngày lập lệnh:</label>
+              <input type="date" id="inputPaymentOrderDate" value="${escHtml(poDate)}" style="padding: 6px; font-size: 13px;">
+            </div>
+            <div style="flex: 1; min-width: 180px;">
+              <label for="inputPaymentOrderNote" style="font-size: 12px; margin-bottom: 2px; display: block; color: #333;">Ghi chú ngắn (tùy chọn):</label>
+              <input type="text" id="inputPaymentOrderNote" value="${poNote}" placeholder="VD: Số UNC / lý do chi gấp..." style="width: 100%; padding: 6px; font-size: 13px; box-sizing: border-box;">
+            </div>
+            <div>
+              <button type="button" onclick="updatePaymentOrderAction('${req._id || req.id}')" style="background: #ea580c; color: #fff; border: none; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: bold;">💾 Lưu lập lệnh</button>
             </div>
           </div>
         `;
@@ -1653,7 +1741,7 @@
         : '';
 
       let approvalBoxHtml = '';
-      if (canApprove || isKtOrAdmin || savedNote) {
+      if (canApprove || isExactKtThanhToan || savedNote) {
         approvalBoxHtml = `
           <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px;">
             ${noteDisplayHtml}
@@ -1663,6 +1751,7 @@
             ` : ''}
             ${approveButtonsHtml}
             ${paymentCheckboxSection}
+            ${paymentOrderSection}
           </div>
         `;
       }
@@ -1680,6 +1769,8 @@
             <p style="margin: 4px 0;"><strong>Nhà cung cấp:</strong> ${req.supplierName || ''} - <strong>TK:</strong> ${req.bankAccount || ''}</p>
             <p style="margin: 4px 0;"><strong>Trạng thái hiện tại:</strong> ${req.status || ''}</p>
           </div>
+          ${paidPendingBannerHtml}
+          ${paymentOrderBannerHtml}
           <table class="detail-table" style="width: 100%; border-collapse: collapse;" border="1">
             <thead>
               <tr style="background: #0d6efd; color: white;">
