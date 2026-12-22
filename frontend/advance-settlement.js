@@ -253,6 +253,11 @@
           <div style="background: #f8fafc; padding: 8px 4px; border-radius: 4px;">NGƯỜI ĐỀ NGHỊ</div>
         </div>
 
+        <div id="advEditReasonBox" style="display: none; margin-top: 15px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
+          <label for="advEditReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
+          <textarea id="advEditReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+        </div>
+
         <div style="display: flex; gap: 10px; margin-top: 18px;">
           <button type="submit" id="advSubmitBtn" style="background-color: #28a745; flex: 2; padding: 12px; font-size: 14px;">
             Gửi Giấy Đề Nghị Thanh Toán Tạm Ứng
@@ -523,6 +528,10 @@
     }
   }
   function resetAdvanceForm() {
+    const advReasonBoxReset = document.getElementById("advEditReasonBox");
+    if (advReasonBoxReset) advReasonBoxReset.style.display = "none";
+    const advReasonInputReset = document.getElementById("advEditReasonInput");
+    if (advReasonInputReset) advReasonInputReset.value = "";
     expenseRowSeq = 0;
     window.pendingDriveItems = [];
 
@@ -670,6 +679,20 @@
       createdBy: requesterName || activeUser?.fullName || activeUser?.username || "Nhân viên"
     };
 
+    if (editingAdvanceRequestId) {
+      const reasonEl = document.getElementById("advEditReasonInput");
+      const reason = (reasonEl ? reasonEl.value : "").trim();
+      if (!reason) {
+        alert('Vui lòng nhập lý do sửa phiếu vào ô "Lý do sửa phiếu" phía dưới form!');
+        if (reasonEl) {
+          reasonEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          reasonEl.focus();
+        }
+        return;
+      }
+      payload.editReason = reason;
+    }
+
     const submitBtn = document.getElementById("advSubmitBtn");
     if (submitBtn) submitBtn.disabled = true;
 
@@ -694,6 +717,8 @@
           messageDiv.style.display = "block";
         }
         editingAdvanceRequestId = "";
+        const advReasonBoxDone = document.getElementById("advEditReasonBox");
+        if (advReasonBoxDone) advReasonBoxDone.style.display = "none";
         const submitBtnEl = document.getElementById("advSubmitBtn");
         if (submitBtnEl) {
           submitBtnEl.textContent = "Gửi Giấy Đề Nghị Thanh Toán Tạm Ứng";
@@ -725,6 +750,10 @@
   function loadAdvanceRequestIntoForm(req) {
     editingAdvanceRequestId = String(req._id || req.id || "");
     window.switchCreateTemplateMode("advance");
+    const advReasonBox = document.getElementById("advEditReasonBox");
+    if (advReasonBox) advReasonBox.style.display = "block";
+    const advReasonInput = document.getElementById("advEditReasonInput");
+    if (advReasonInput) advReasonInput.value = "";
 
     const selectEl = document.getElementById("templateTypeSelect");
     if (selectEl) selectEl.value = "advance";
