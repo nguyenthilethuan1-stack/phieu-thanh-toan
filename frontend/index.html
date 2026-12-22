@@ -1877,7 +1877,7 @@
       else if (s.includes('4. Chờ Giám đốc')) level = isKT ? 'pgd' : 'ktt';
       else if (s.includes('5. Đã hoàn tất')) level = 'gd';
       if (!level) return false;
-      if (role === 'admin') return true;
+      if (role === 'admin') return false;
       const roles = { tbp: ['tbp'], kt: ['kt_thanhtoan'], ktt: ['ktt', 'kt_truong'], pgd: ['pgd_sx', 'pgdsx'], gd: ['giam_doc'] }[level];
       let allowed = roles.includes(role);
       if (!allowed && level === 'tbp') allowed = isDirectManagerOfRequest(req, user);
@@ -1928,7 +1928,7 @@
       const anyApproval = !!(req.tbpApprovedAt || laterApproved) ||
         /(2\. chờ|3\. chờ|4\. chờ|hoàn tất|đã thanh toán)/i.test(status) ||
         (rejected && /(kế toán|ktt|phó giám đốc|pgd|giám đốc)/i.test(status));
-      const canDelete = !anyApproval && !paidOrBatch;
+      const canDelete = (isAdmin || !anyApproval) && !paidOrBatch;
       return { canEdit, canDelete };
     };
 
@@ -2497,16 +2497,35 @@
     let currentModalFiles = [];
     let currentFileIndex = 0;
 
+    function isValidFileUrl(url) {
+      if (typeof url !== 'string') return false;
+      const u = url.trim();
+      if (!u || u === '#') return false;
+      return /^(https?:\/\/|data:|blob:|\/uploads\/)/i.test(u);
+    }
+
     function getAttachmentFileId(file) {
       if (!file || typeof file !== 'object') return '';
       if (file.fileId) return String(file.fileId).trim();
+      if (file.driveFileId) return String(file.driveFileId).trim();
 
-      const rawUrl = String(file.viewUrl || file.url || file.driveUrl || '').trim();
-      if (!rawUrl) return '';
-
-      const matchD = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      const matchId = rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      return (matchD && matchD[1]) || (matchId && matchId[1]) || '';
+      const candidates = [
+        file.viewUrl,
+        file.url,
+        file.driveUrl,
+        file.webViewLink,
+        file.webContentLink,
+        typeof file.data === 'string' && /^https?:\/\//i.test(file.data.trim()) ? file.data : ''
+      ];
+      for (const cand of candidates) {
+        const rawUrl = String(cand || '').trim();
+        if (!rawUrl) continue;
+        const matchD = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        const matchId = rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const found = (matchD && matchD[1]) || (matchId && matchId[1]) || '';
+        if (found) return found;
+      }
+      return '';
     }
     window.sessionPreviewCache = window.sessionPreviewCache || new Map();
     const sessionPreviewCache = window.sessionPreviewCache;
@@ -2540,9 +2559,13 @@
     function getAttachmentDisplayUrl(file, mode = 'view') {
       if (!file || typeof file !== 'object') return '';
 
-      const inlineData = file.data || file.dataUrl || '';
-      const hasInlineData = typeof inlineData === 'string' && inlineData.trim().length > 0;
-      const rawUrl = String(file.viewUrl || file.url || file.driveUrl || '').trim();
+      const inlineRaw = file.data || file.dataUrl || '';
+      const inlineData = isValidFileUrl(inlineRaw) ? String(inlineRaw).trim() : '';
+      const hasInlineData = Boolean(inlineData);
+      const rawUrlCandidate = String(
+        file.viewUrl || file.url || file.driveUrl || file.webViewLink || file.webContentLink || ''
+      ).trim();
+      const rawUrl = isValidFileUrl(rawUrlCandidate) ? rawUrlCandidate : '';
       const fileId = getAttachmentFileId(file);
 
       if (mode === 'inline') {
@@ -2551,7 +2574,13 @@
 
       if (fileId) {
         if (mode === 'image') {
+          return `https://drive.google.com/uc?export=view&id=${fileId}`;
+        }
+        if (mode === 'thumbnail') {
           return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
+        }
+        if (mode === 'preview') {
+          return `https://drive.google.com/file/d/${fileId}/preview`;
         }
         if (mode === 'download') {
           return `https://drive.google.com/uc?export=download&id=${fileId}`;
@@ -2686,6 +2715,35 @@
       }
     });
 
+    function showPreviewEmptyMessage(message, fileName) {
+      const img = document.getElementById('previewImage');
+      const iframe = document.getElementById('previewIframe');
+      const iframeWrap = document.getElementById('previewIframeWrap');
+      const emptyMsg = document.getElementById('previewEmptyMsg');
+      if (img) {
+        img.style.display = 'none';
+        img.removeAttribute('src');
+        img.onerror = null;
+      }
+      if (iframe) {
+        iframe.style.display = 'none';
+        iframe.removeAttribute('src');
+        iframe.removeAttribute('srcdoc');
+      }
+      if (iframeWrap) iframeWrap.style.display = 'none';
+      if (emptyMsg) {
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+        emptyMsg.innerHTML =
+          '<div style="font-size: 26px; margin-bottom: 8px;">⚠️</div>' +
+          '<div style="font-weight: bold; font-size: 15px; margin-bottom: 6px;">' + esc(message || 'Không tìm thấy đường dẫn file') + '</div>' +
+          (fileName ? '<div style="color: #cbd5e1; font-size: 12px;">File: ' + esc(fileName) + '</div>' : '') +
+          '<div style="color: #94a3b8; font-size: 12px; margin-top: 6px;">File chưa có URL hợp lệ hoặc chưa đồng bộ xong lên Google Drive.</div>';
+        emptyMsg.style.display = 'block';
+      }
+    }
+
     function renderCurrentModalFile() {
       const file = currentModalFiles[currentFileIndex];
       if (!file) return;
@@ -2696,32 +2754,18 @@
       const title = document.getElementById('previewModalTitle');
       const downloadBtn = document.getElementById('modalDownloadBtn');
       const tabsContainer = document.getElementById('modalFilesTabs');
+      const emptyMsg = document.getElementById('previewEmptyMsg');
 
       const fileName = file.name || file.fileName || file.originalName || 'tai-lieu';
       const lowerName = String(fileName).toLowerCase();
       const inlineData = getAttachmentDisplayUrl(file, 'inline');
       const hasInlineData = Boolean(inlineData);
+      const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
       const driveViewUrl = getAttachmentDisplayUrl(file, 'view');
+      const drivePreviewUrl = fileId ? getAttachmentDisplayUrl(file, 'preview') : '';
       const driveDownloadUrl = getAttachmentDisplayUrl(file, 'download');
 
       if (title) title.innerText = `📄 Đang xem: ${fileName}`;
-
-      if (downloadBtn) {
-        if (hasInlineData) {
-          downloadBtn.href = inlineData;
-          downloadBtn.target = '_blank';
-          downloadBtn.rel = 'noopener noreferrer';
-          downloadBtn.download = fileName;
-        } else if (driveDownloadUrl) {
-          downloadBtn.href = driveDownloadUrl;
-          downloadBtn.target = '_blank';
-          downloadBtn.rel = 'noopener noreferrer';
-          downloadBtn.removeAttribute('download');
-        } else {
-          downloadBtn.href = '#';
-          downloadBtn.removeAttribute('download');
-        }
-      }
 
       if (tabsContainer) {
         if (currentModalFiles.length > 1) {
@@ -2739,6 +2783,7 @@
         }
       }
 
+      if (emptyMsg) emptyMsg.style.display = 'none';
       if (img) {
         img.style.display = 'none';
         img.removeAttribute('src');
@@ -2773,7 +2818,31 @@
         }
       }
 
-      const directSrc = cachedData || (hasInlineData ? inlineData : '');
+      const directSrc = isValidFileUrl(cachedData) ? cachedData : (hasInlineData ? inlineData : '');
+
+      // Cấu hình nút Tải về máy an toàn: chỉ hiện khi có URL hợp lệ, tuyệt đối không gán href="#"
+      if (downloadBtn) {
+        const validDownloadUrl = isValidFileUrl(directSrc)
+          ? directSrc
+          : (isValidFileUrl(driveDownloadUrl) ? driveDownloadUrl : '');
+
+        if (validDownloadUrl) {
+          downloadBtn.style.display = 'inline-block';
+          downloadBtn.href = validDownloadUrl;
+          downloadBtn.target = '_blank';
+          downloadBtn.rel = 'noopener noreferrer';
+          if (validDownloadUrl.startsWith('data:') || validDownloadUrl.startsWith('blob:')) {
+            downloadBtn.download = fileName;
+          } else {
+            downloadBtn.removeAttribute('download');
+          }
+        } else {
+          downloadBtn.style.display = 'none';
+          downloadBtn.removeAttribute('href');
+          downloadBtn.removeAttribute('target');
+          downloadBtn.removeAttribute('download');
+        }
+      }
 
       const isImage =
         /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(lowerName) ||
@@ -2785,23 +2854,35 @@
 
       const isOfficeDoc = /\.(docx?|xlsx?|pptx?|csv)(\?.*)?$/i.test(lowerName);
 
-      // 1. Ảnh: hiển thị trực tiếp trên <img> trong modal
-      if (isImage && (directSrc || driveViewUrl)) {
-        const imgUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl;
-        if (img) {
+      // 1. Ảnh: hiển thị trực tiếp trên <img> (Google Drive dùng uc?export=view, fallback thumbnail -> iframe /preview)
+      if (isImage && (directSrc || fileId || isValidFileUrl(driveViewUrl))) {
+        const primaryImgUrl = directSrc || (fileId ? getAttachmentDisplayUrl(file, 'image') : driveViewUrl);
+        const fallbackThumbUrl = fileId ? getAttachmentDisplayUrl(file, 'thumbnail') : '';
+        const fallbackIframeUrl = drivePreviewUrl || (isValidFileUrl(driveViewUrl) ? driveViewUrl : '');
+
+        if (img && isValidFileUrl(primaryImgUrl)) {
+          let triedThumb = false;
           img.style.display = 'block';
           img.onerror = () => {
+            if (!triedThumb && fallbackThumbUrl && img.src !== fallbackThumbUrl) {
+              triedThumb = true;
+              img.src = fallbackThumbUrl;
+              return;
+            }
             img.style.display = 'none';
-            if (iframe && imgUrl) {
+            img.onerror = null;
+            if (iframe && isValidFileUrl(fallbackIframeUrl)) {
               iframe.style.display = 'block';
-              iframe.src = imgUrl;
+              iframe.src = fallbackIframeUrl;
               applyPreviewRotation();
+            } else {
+              showPreviewEmptyMessage('Không tìm thấy đường dẫn file', fileName);
             }
           };
-          img.src = imgUrl;
+          img.src = primaryImgUrl;
           applyPreviewRotation();
+          return;
         }
-        return;
       }
 
       // 2. PDF có dữ liệu nội tuyến: hiển thị trực tiếp trên <iframe> trong modal
@@ -2843,7 +2924,7 @@
         iframe.style.display = 'block';
         applyPreviewRotation();
         return;
-      } else if (isHtmlFile && !directSrc && driveViewUrl) {
+      } else if (isHtmlFile && !directSrc && isValidFileUrl(driveViewUrl)) {
         if (iframe) {
           iframe.style.display = 'none';
           iframe.removeAttribute('src');
@@ -2852,9 +2933,9 @@
         window.open(driveViewUrl, '_blank', 'noopener,noreferrer');
         return;
       }
+
       // 3. Các file khác (Drive / Office / URL): ưu tiên nhúng trực tiếp vào <iframe> trong modal
-      let embedUrl = directSrc || getAttachmentDisplayUrl(file, 'image') || driveViewUrl || '';
-      const fileId = typeof getAttachmentFileId === 'function' ? getAttachmentFileId(file) : '';
+      let embedUrl = directSrc || drivePreviewUrl || (isValidFileUrl(driveViewUrl) ? driveViewUrl : '');
 
       if (fileId || embedUrl.includes('drive.google.com')) {
         if (fileId) {
@@ -2866,11 +2947,15 @@
         embedUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(embedUrl)}`;
       }
 
-      if (iframe && embedUrl) {
+      if (iframe && isValidFileUrl(embedUrl)) {
         iframe.style.display = 'block';
         iframe.src = embedUrl;
         applyPreviewRotation();
+        return;
       }
+
+      // Không có bất kỳ URL hợp lệ nào -> báo lỗi rõ ràng, không để khung đen trống
+      showPreviewEmptyMessage('Không tìm thấy đường dẫn file', fileName);
     }
 
     function closeFilePreviewModal() {
@@ -3614,8 +3699,9 @@
           <button type="button" id="modalPrintBtn" onclick="printCurrentModalFile()"
             style="background: #198754; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">🖨️
             In file</button>
-          <a id="modalDownloadBtn" href="#" download=""
-            style="background: #0d6efd; color: white; padding: 6px 14px; border-radius: 4px; text-decoration: none; font-size: 12px; font-weight: bold;">📥
+          <a id="modalDownloadBtn" target="_blank" rel="noopener noreferrer"
+            onclick="if(!this.getAttribute('href')||this.getAttribute('href')==='#'){event.preventDefault();alert('Không tìm thấy đường dẫn file');return false;}"
+            style="display: none; background: #0d6efd; color: white; padding: 6px 14px; border-radius: 4px; text-decoration: none; font-size: 12px; font-weight: bold;">📥
             Tải về máy</a>
           <button type="button" onclick="closeFilePreviewModal()"
             style="background: #dc3545; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">✕
@@ -3631,6 +3717,7 @@
         </div>
         <img id="previewImage"
           style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; display: none; margin: auto; transform-origin: center center; transition: transform 0.2s ease;" />
+        <div id="previewEmptyMsg" style="display: none; color: #f8fafc; background: rgba(255,255,255,0.08); border: 1px solid #555; border-radius: 8px; padding: 20px 24px; text-align: center; margin: auto; max-width: 460px; font-size: 14px; line-height: 1.6;"></div>
       </div>
     </div>
   </div>

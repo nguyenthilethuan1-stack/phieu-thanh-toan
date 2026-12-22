@@ -828,7 +828,7 @@ function checkDeletePermission(doc, actor) {
   if (!isAdmin && !isRequestCreator(doc, actor)) {
     return { ok: false, code: 403, error: 'Chỉ người lập phiếu hoặc admin mới được xóa phiếu!' };
   }
-  if (hasAnyApprovalAfterCreation(doc)) {
+  if (!isAdmin && hasAnyApprovalAfterCreation(doc)) {
     return { ok: false, code: 400, error: 'Phiếu đã có người duyệt sau bước lập, không thể xóa!' };
   }
   const blocked = isPaidOrInBatch(doc);
@@ -1416,27 +1416,27 @@ app.put('/api/requests/:id/revoke-approval', requireAuthOrLegacy, async (req, re
 
     const roleNorm = normKey(req.user.role);
     const usernameNorm = normKey(req.user.username);
-    const isAdmin = roleNorm === 'admin';
-    if (!isAdmin) {
-      let allowed = REVOKE_ROLES_BY_LEVEL[info.level].includes(roleNorm);
-      if (!allowed && info.level === 'tbp') {
-        // Quản lý trực tiếp của người lập
-        const creatorKey = String(doc.createdBy || '').trim();
-        const esc = creatorKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const creatorUser = creatorKey
-          ? await User.findOne({ $or: [{ username: new RegExp(`^${esc}$`, 'i') }, { fullName: new RegExp(`^${esc}$`, 'i') }] }).select('managerId').lean()
-          : null;
-        allowed = normKey(creatorUser && creatorUser.managerId) === usernameNorm;
-      }
-      if (!allowed) {
-        return res.status(403).json({ error: 'Bạn không phải cấp vừa duyệt phiếu này nên không thể thu hồi!' });
-      }
-      // Nếu có ghi nhận người duyệt thì phải đúng người đã duyệt
-      const trail = Array.isArray(doc.approvalTrail) ? doc.approvalTrail : [];
-      const lastForLevel = [...trail].reverse().find((t) => t && t.level === info.level);
-      if (lastForLevel && lastForLevel.action === 'approve' && normKey(lastForLevel.actorUsername) && normKey(lastForLevel.actorUsername) !== usernameNorm) {
-        return res.status(403).json({ error: 'Chỉ người đã duyệt ở cấp này mới được thu hồi phê duyệt!' });
-      }
+    if (roleNorm === 'admin') {
+      return res.status(403).json({ error: 'Tài khoản admin không thực hiện thu hồi phê duyệt; chỉ cấp đã duyệt phiếu mới được thu hồi!' });
+    }
+    let allowed = REVOKE_ROLES_BY_LEVEL[info.level].includes(roleNorm);
+    if (!allowed && info.level === 'tbp') {
+      // Quản lý trực tiếp của người lập
+      const creatorKey = String(doc.createdBy || '').trim();
+      const esc = creatorKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const creatorUser = creatorKey
+        ? await User.findOne({ $or: [{ username: new RegExp(`^${esc}$`, 'i') }, { fullName: new RegExp(`^${esc}$`, 'i') }] }).select('managerId').lean()
+        : null;
+      allowed = normKey(creatorUser && creatorUser.managerId) === usernameNorm;
+    }
+    if (!allowed) {
+      return res.status(403).json({ error: 'Bạn không phải cấp vừa duyệt phiếu này nên không thể thu hồi!' });
+    }
+    // Nếu có ghi nhận người duyệt thì phải đúng người đã duyệt
+    const trail = Array.isArray(doc.approvalTrail) ? doc.approvalTrail : [];
+    const lastForLevel = [...trail].reverse().find((t) => t && t.level === info.level);
+    if (lastForLevel && lastForLevel.action === 'approve' && normKey(lastForLevel.actorUsername) && normKey(lastForLevel.actorUsername) !== usernameNorm) {
+      return res.status(403).json({ error: 'Chỉ người đã duyệt ở cấp này mới được thu hồi phê duyệt!' });
     }
 
     // Chỉ thu hồi khi trạng thái chưa đổi trong lúc xử lý (tránh cấp sau vừa duyệt)
