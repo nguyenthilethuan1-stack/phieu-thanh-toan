@@ -487,21 +487,31 @@
       <!-- Bảng danh sách phiếu -->
       <div class="container">
         <h3>Danh Sách Phiếu & Tiến Trình Phê Duyệt</h3>
-        <div id="bulkPaymentActionBar" style="display: none; margin-bottom: 10px; padding: 10px 14px; background: #ecfdf5; border: 1px solid #10b981; border-left: 4px solid #059669; border-radius: 6px; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px;">
+        <div id="bulkPaymentActionBar"
+          style="display: none; margin-bottom: 10px; padding: 10px 14px; background: #ecfdf5; border: 1px solid #10b981; border-left: 4px solid #059669; border-radius: 6px; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px;">
           <div id="bulkSelectionSummary" style="color: #065f46; font-weight: 600;"></div>
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-            <label for="bulkPaidDateInput" style="margin: 0; font-size: 12px; color: #334155; font-weight: 600;">Ngày thanh toán:</label>
-            <input type="date" id="bulkPaidDateInput" style="width: auto; padding: 5px 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px;">
-            <button type="button" id="btnBulkMarkPaid" onclick="openBulkPaymentConfirmModal('paid')" style="background: #198754; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">✅ Đánh dấu đã thanh toán</button>
-            <button type="button" id="btnBulkMarkOrder" onclick="openBulkPaymentConfirmModal('payment_order')" style="background: #ea580c; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">🏦 Đã lập lệnh</button>
-            <button type="button" onclick="clearBulkSelection()" style="background: #6c757d; color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">Bỏ chọn</button>
+            <label for="bulkPaidDateInput" style="margin: 0; font-size: 12px; color: #334155; font-weight: 600;">Ngày
+              thanh toán:</label>
+            <input type="date" id="bulkPaidDateInput"
+              style="width: auto; padding: 5px 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px;">
+            <button type="button" id="btnBulkMarkPaid" onclick="openBulkPaymentConfirmModal('paid')"
+              style="background: #198754; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">✅
+              Đánh dấu đã thanh toán</button>
+            <button type="button" id="btnBulkMarkOrder" onclick="openBulkPaymentConfirmModal('payment_order')"
+              style="background: #ea580c; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">🏦
+              Đã lập lệnh</button>
+            <button type="button" onclick="clearBulkSelection()"
+              style="background: #6c757d; color: #fff; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">Bỏ
+              chọn</button>
           </div>
         </div>
         <table>
           <thead>
             <tr>
               <th id="thBulkSelectAll" style="width: 34px; text-align: center; display: none;">
-                <input type="checkbox" id="chkSelectAllPage" onclick="toggleSelectAllRequestsOnPage(this.checked)" title="Chọn tất cả trên trang hiện tại" style="width: 16px; height: 16px; cursor: pointer;">
+                <input type="checkbox" id="chkSelectAllPage" onclick="toggleSelectAllRequestsOnPage(this.checked)"
+                  title="Chọn tất cả trên trang hiện tại" style="width: 16px; height: 16px; cursor: pointer;">
               </th>
               <th style="width: 9%;">Số phiếu</th>
               <th style="width: 11%;">Loại phiếu</th>
@@ -1551,6 +1561,11 @@
                     <th style="padding:6px 8px; border:1px solid #e2e8f0;">Mã phiếu</th>
                     <th style="padding:6px 8px; border:1px solid #e2e8f0;">Nội dung</th>
                     <th style="padding:6px 8px; border:1px solid #e2e8f0; text-align:right;">Số tiền (VNĐ)</th>
+                  <tr style="background:#e2e8f0; color:#0f172a;">
+                    <th style="padding:6px 8px; border:1px solid #cbd5e1; color:#0f172a; background:#e2e8f0; width:36px;">STT</th>
+                    <th style="padding:6px 8px; border:1px solid #cbd5e1; color:#0f172a; background:#e2e8f0;">Mã phiếu</th>
+                    <th style="padding:6px 8px; border:1px solid #cbd5e1; color:#0f172a; background:#e2e8f0;">Nội dung</th>
+                    <th style="padding:6px 8px; border:1px solid #cbd5e1; color:#0f172a; background:#e2e8f0; text-align:right;">Số tiền (VNĐ)</th>
                   </tr>
                 </thead>
                 <tbody>${listRows}</tbody>
@@ -1735,23 +1750,23 @@
         let statusBg = '#fff3cd';
         let paidWhilePendingBadgeHtml = '';
 
-          if (lowerStatus.includes('từ chối')) {
-            summaryStatus = 'Từ chối';
-            statusColor = '#721c24';
-            statusBg = '#f8d7da';
-          } else if (isCompletedRow) {
-            if (isPaidFlag) {
-              summaryStatus = `✅ Đã thanh toán (${paidDdMm || req.paidDate || 'N/a'})`;
-              statusColor = '#155724';
-              statusBg = '#d4edda';
-            } else {
-              summaryStatus = 'Chờ thanh toán';
-              statusColor = '#004085';
-              statusBg = '#cce5ff';
-            }
-          } else if (isPaidFlag) {
-            paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
+        if (lowerStatus.includes('từ chối')) {
+          summaryStatus = 'Từ chối';
+          statusColor = '#721c24';
+          statusBg = '#f8d7da';
+        } else if (isCompletedRow) {
+          if (isPaidFlag) {
+            summaryStatus = `✅ Đã thanh toán (${paidDdMm || req.paidDate || 'N/a'})`;
+            statusColor = '#155724';
+            statusBg = '#d4edda';
+          } else {
+            summaryStatus = 'Chờ thanh toán';
+            statusColor = '#004085';
+            statusBg = '#cce5ff';
           }
+        } else if (isPaidFlag) {
+          paidWhilePendingBadgeHtml = `<br><span title="Phiếu đã thanh toán ngày ${paidFullVn} (đang chờ hoàn tất phê duyệt) — không thanh toán lại" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#d1fae5; color:#065f46; border:1px solid #10b981;">✅ Đã TT${paidDdMm ? ' (' + paidDdMm + ')' : ''}</span>`;
+        }
 
         let s1 = 'duyet', s2 = 'cho', s3 = 'cho', s4 = 'cho', s5 = isKyThuat ? 'cho' : 'mien', s6 = 'cho';
 
@@ -1874,7 +1889,7 @@
             .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}\\s*\\((.+)\\)$`, 'i'), 'Thanh toán tạm ứng ($1)')
             .replace(new RegExp(`^Thanh toán tạm ứng\\s*-\\s*${escapedCreator}$`, 'i'), 'Thanh toán tạm ứng')
           : rawTitle;
-        const displayTitle = generalTitleRaw || fallbackTitle;        const rowIdStr = String(req._id || req.id || '');
+        const displayTitle = generalTitleRaw || fallbackTitle; const rowIdStr = String(req._id || req.id || '');
         const bulkCheckboxCell = showBulkCol
           ? `<td style="text-align: center;"><input type="checkbox" class="bulk-req-chk" data-id="${rowIdStr}" ${selectedBulkRequestIds.has(rowIdStr) ? 'checked' : ''} onchange="toggleBulkSelectRequest('${rowIdStr}', this.checked)" style="width: 16px; height: 16px; cursor: pointer;"></td>`
           : '';
@@ -1893,7 +1908,7 @@
                 ${summaryStatus}
               </span>
               ${paidWhilePendingBadgeHtml}
-              ${(req.isPaymentOrderCreated && req.paidStatus !== 'Đã thanh toán') ? (function(){ const d = String(req.paymentOrderDate || '').split('T')[0].split('-'); const ddmm = d.length === 3 ? (d[2] + '/' + d[1]) : ''; const tip = ('Đã lập lệnh thanh toán' + (d.length === 3 ? ' ngày ' + d[2] + '/' + d[1] + '/' + d[0] : '') + (req.paymentOrderNote ? ' (' + req.paymentOrderNote + ')' : '')).replace(/"/g, '&quot;'); return `<br><span title="${tip}" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#ffedd5; color:#9a3412; border:1px solid #fb923c;">🏦 Đã lập lệnh${ddmm ? ' (' + ddmm + ')' : ''}</span>`; })() : ''}
+              ${(req.isPaymentOrderCreated && req.paidStatus !== 'Đã thanh toán') ? (function () { const d = String(req.paymentOrderDate || '').split('T')[0].split('-'); const ddmm = d.length === 3 ? (d[2] + '/' + d[1]) : ''; const tip = ('Đã lập lệnh thanh toán' + (d.length === 3 ? ' ngày ' + d[2] + '/' + d[1] + '/' + d[0] : '') + (req.paymentOrderNote ? ' (' + req.paymentOrderNote + ')' : '')).replace(/"/g, '&quot;'); return `<br><span title="${tip}" style="margin-top:3px; display:inline-block; white-space:nowrap; padding:1px 6px; font-size:10px; font-weight:700; border-radius:8px; background:#ffedd5; color:#9a3412; border:1px solid #fb923c;">🏦 Đã lập lệnh${ddmm ? ' (' + ddmm + ')' : ''}</span>`; })() : ''}
               ${(Array.isArray(req.editHistory) && req.editHistory.length) ? `<br><button type="button" class="edit-history-badge" onclick="showEditHistoryModal('${req._id || req.id}')" title="Xem lịch sử sửa phiếu">✏️ Đã sửa (${req.editHistory.length})</button>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap; width: 60px;">${actionButtonsHTML}</td>
@@ -4206,12 +4221,17 @@
       const PAY_ROLES = ['kt_thanhtoan', 'ktt', 'admin'];
       const fmt = (n) => Number(n || 0).toLocaleString('vi-VN');
       const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-      const role = () => String((currentUser && currentUser.role) || '').toLowerCase();
+      const role = () => String((typeof currentUser !== 'undefined' && currentUser && currentUser.role) || '').toLowerCase();
       const authHeaders = () => {
         const t = sessionStorage.getItem('authToken');
         return Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {});
       };
+
       let eligible = [];
+      let cachedBatches = [];
+      let editingBatchId = '';
+      let batchEditorRows = []; // [{ requestId, requestCode, title, status, createdBy, supplierName, remaining, payAmount, note, selected }]
+      let batchSearchQuery = '';
 
       async function api(path, opts) {
         const res = await fetch(API_BASE_URL + path, Object.assign({ headers: authHeaders() }, opts || {}));
@@ -4226,7 +4246,7 @@
         m = document.createElement('div');
         m.id = 'batchModal';
         m.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9999; align-items:flex-start; justify-content:center; overflow:auto; padding:20px;';
-        m.innerHTML = '<div style="background:#fff; border-radius:8px; width:min(1100px,100%); padding:16px;">' +
+        m.innerHTML = '<div style="background:#fff; border-radius:8px; width:min(1150px,100%); padding:16px;">' +
           '<div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">💸 Đợt trình thanh toán</h3>' +
           '<button type="button" onclick="closeBatchModal()" style="background:#6c757d;">Đóng</button></div>' +
           '<div id="batchBody" style="margin-top:12px;"></div></div>';
@@ -4234,12 +4254,229 @@
         return m;
       }
 
-      window.closeBatchModal = function () { ensureModal().style.display = 'none'; };
+      window.closeBatchModal = function () {
+        editingBatchId = '';
+        batchSearchQuery = '';
+        ensureModal().style.display = 'none';
+      };
 
       window.openBatchModal = async function () {
+        editingBatchId = '';
+        batchSearchQuery = '';
         ensureModal().style.display = 'flex';
         await renderBatchModal();
       };
+
+      function buildEditorRows(batchToEdit) {
+        const rows = [];
+        const seen = new Set();
+
+        if (batchToEdit && Array.isArray(batchToEdit.items)) {
+          batchToEdit.items.forEach((it) => {
+            const rid = String(it.requestId || '');
+            if (!rid || seen.has(rid)) return;
+            seen.add(rid);
+            const liveReq = (Array.isArray(window.allRequests) ? window.allRequests : []).find((r) => String(r._id || r.id) === rid);
+            const maxRem = liveReq ? Math.max(Number(it.payAmount || 0), Number(liveReq.amount || 0) - Number(liveReq.paidAmount || 0)) : Number(it.total || it.payAmount || 0);
+            rows.push({
+              requestId: rid,
+              requestCode: it.requestCode || (liveReq && liveReq.requestCode) || '',
+              title: it.content || (liveReq && (liveReq.generalTitle || liveReq.title)) || '',
+              status: (liveReq && liveReq.status) || '',
+              createdBy: it.requester || (liveReq && liveReq.createdBy) || '',
+              supplierName: it.beneficiary || (liveReq && liveReq.supplierName) || '',
+              remaining: maxRem,
+              payAmount: Number(it.payAmount || maxRem),
+              note: String(it.note || ''),
+              selected: true
+            });
+          });
+        }
+
+        eligible.forEach((r) => {
+          const rid = String(r._id || '');
+          if (!rid || seen.has(rid)) return;
+          seen.add(rid);
+          rows.push({
+            requestId: rid,
+            requestCode: r.requestCode || '',
+            title: r.title || '',
+            status: r.status || '',
+            createdBy: r.createdBy || '',
+            supplierName: r.supplierName || '',
+            remaining: Number(r.remaining || 0),
+            payAmount: Number(r.remaining || 0),
+            note: '',
+            selected: false
+          });
+        });
+
+        return rows;
+      }
+
+      function renderBatchStatusBadge(statusStr) {
+        const s = String(statusStr || '');
+        if (/hoàn tất/i.test(s)) {
+          return '<span style="background:#d1fae5; color:#065f46; padding:1px 6px; border-radius:8px; font-size:10px; font-weight:600; white-space:nowrap;">✅ Hoàn tất</span>';
+        }
+        return '<span style="background:#fff3cd; color:#856404; padding:1px 6px; border-radius:8px; font-size:10px; font-weight:600; white-space:nowrap;" title="' + esc(s || 'Chờ duyệt') + '">⏳ Chờ duyệt</span>';
+      }
+
+      function renderEditorTableHtml() {
+        const th = 'border:1px solid #cbd5e1; padding:6px 8px; background:#e2e8f0; color:#0f172a; font-weight:700; font-size:12px;';
+        const td = 'border:1px solid #ccc; padding:4px 6px; font-size:12px;';
+        const q = String(batchSearchQuery || '').trim().toLowerCase();
+        const visible = batchEditorRows
+          .map((row, idx) => ({ row, idx }))
+          .filter(({ row }) => {
+            if (!q) return true;
+            const hay = [row.requestCode, row.title, row.createdBy, row.supplierName, row.status].join(' ').toLowerCase();
+            return hay.includes(q);
+          });
+
+        if (!batchEditorRows.length) {
+          return '<p>Không có phiếu nào đủ điều kiện (chưa bị từ chối, chưa thanh toán, chưa thuộc đợt khác).</p>';
+        }
+        if (!visible.length) {
+          return '<p style="color:#64748b;">Không có phiếu nào khớp từ khóa tìm kiếm.</p>';
+        }
+
+        let html = '<div style="max-height:300px; overflow-y:auto; border:1px solid #ddd; border-radius:4px;">' +
+          '<table style="width:100%; border-collapse:collapse; margin:0;"><thead><tr>' +
+          '<th style="' + th + ' width:32px; text-align:center;">Chọn</th>' +
+          '<th style="' + th + '">Mã phiếu</th>' +
+          '<th style="' + th + '">Nội dung</th>' +
+          '<th style="' + th + '">Trạng thái</th>' +
+          '<th style="' + th + '">Người đề nghị</th>' +
+          '<th style="' + th + '">Đơn vị thụ hưởng</th>' +
+          '<th style="' + th + ' text-align:right;">Còn phải trả</th>' +
+          '<th style="' + th + '">Thanh toán đợt này</th>' +
+          '</tr></thead><tbody>';
+
+        visible.forEach(({ row, idx }) => {
+          html += '<tr style="background:' + (row.selected ? '#f0fdf4' : '#fff') + ';">' +
+            '<td style="' + td + ' text-align:center;"><input type="checkbox" class="bt-chk" data-i="' + idx + '" ' + (row.selected ? 'checked' : '') + ' onchange="toggleBatchEditorRow(' + idx + ', this.checked)"></td>' +
+            '<td style="' + td + ' white-space:nowrap; font-weight:600; color:#0d6efd;">' + esc(row.requestCode) + '</td>' +
+            '<td style="' + td + '">' + esc(row.title) + '</td>' +
+            '<td style="' + td + ' text-align:center;">' + renderBatchStatusBadge(row.status) + '</td>' +
+            '<td style="' + td + '">' + esc(row.createdBy) + '</td>' +
+            '<td style="' + td + '">' + esc(row.supplierName) + '</td>' +
+            '<td style="' + td + ' text-align:right; white-space:nowrap;">' + fmt(row.remaining) + '</td>' +
+            '<td style="' + td + '"><input type="number" class="bt-amt" data-i="' + idx + '" value="' + row.payAmount + '" min="1" max="' + row.remaining + '" oninput="updateBatchEditorAmount(' + idx + ', this.value)" style="width:120px;"></td>' +
+            '</tr>';
+        });
+        html += '</tbody></table></div>';
+        return html;
+      }
+
+      window.toggleBatchEditorRow = function (idx, checked) {
+        if (!batchEditorRows[idx]) return;
+        batchEditorRows[idx].selected = Boolean(checked);
+        const wrap = document.getElementById('batchEditorTableWrap');
+        if (wrap) wrap.innerHTML = renderEditorTableHtml();
+        const cntEl = document.getElementById('batchSelectedCount');
+        if (cntEl) {
+          const sel = batchEditorRows.filter((r) => r.selected);
+          const total = sel.reduce((s, r) => s + Number(r.payAmount || 0), 0);
+          cntEl.innerHTML = 'Đã chọn: <b>' + sel.length + '</b> phiếu · Tổng đợt: <b style="color:#dc2626;">' + fmt(total) + ' VNĐ</b>';
+        }
+      };
+
+      window.updateBatchEditorAmount = function (idx, val) {
+        if (!batchEditorRows[idx]) return;
+        batchEditorRows[idx].payAmount = Number(val || 0);
+        const cntEl = document.getElementById('batchSelectedCount');
+        if (cntEl) {
+          const sel = batchEditorRows.filter((r) => r.selected);
+          const total = sel.reduce((s, r) => s + Number(r.payAmount || 0), 0);
+          cntEl.innerHTML = 'Đã chọn: <b>' + sel.length + '</b> phiếu · Tổng đợt: <b style="color:#dc2626;">' + fmt(total) + ' VNĐ</b>';
+        }
+      };
+
+      window.filterBatchEditorTable = function (q) {
+        batchSearchQuery = String(q || '');
+        const wrap = document.getElementById('batchEditorTableWrap');
+        if (wrap) wrap.innerHTML = renderEditorTableHtml();
+      };
+
+      window.startEditPaymentBatch = function (batchId) {
+        editingBatchId = String(batchId || '');
+        batchSearchQuery = '';
+        drawBatchModalContent();
+        const body = document.getElementById('batchBody');
+        if (body) body.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+
+      window.cancelEditPaymentBatch = function () {
+        editingBatchId = '';
+        batchSearchQuery = '';
+        drawBatchModalContent();
+      };
+
+      function drawBatchModalContent() {
+        const body = document.getElementById('batchBody');
+        if (!body) return;
+        const canPay = PAY_ROLES.includes(role());
+        const th = 'border:1px solid #cbd5e1; padding:6px 8px; background:#e2e8f0; color:#0f172a; font-weight:700; font-size:12px;';
+        const td = 'border:1px solid #ccc; padding:4px 6px; font-size:12px;';
+
+        const editingBatch = editingBatchId
+          ? cachedBatches.find((b) => String(b._id) === String(editingBatchId))
+          : null;
+        if (editingBatchId && !editingBatch) editingBatchId = '';
+
+        batchEditorRows = buildEditorRows(editingBatch);
+        const sel = batchEditorRows.filter((r) => r.selected);
+        const selTotal = sel.reduce((s, r) => s + Number(r.payAmount || 0), 0);
+
+        let html = '<div style="padding:12px; border-radius:6px; border:1px solid ' + (editingBatch ? '#f59e0b' : '#cbd5e1') + '; background:' + (editingBatch ? '#fffbeb' : '#f8fafc') + ';">';
+        html += '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">';
+        html += '<h4 style="margin:0;">' + (editingBatch
+          ? ('✏️ Đang sửa đợt trình: ' + esc(editingBatch.code) + ' (có thể thêm/bớt cả phiếu đang Chờ duyệt)')
+          : '1. Chọn phiếu đưa vào đợt mới (bao gồm cả phiếu đang Chờ duyệt)') + '</h4>';
+        html += '<span id="batchSelectedCount" style="font-size:12px;">Đã chọn: <b>' + sel.length + '</b> phiếu · Tổng đợt: <b style="color:#dc2626;">' + fmt(selTotal) + ' VNĐ</b></span>';
+        html += '</div>';
+
+        html += '<div style="margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">' +
+          '<input id="batchSearchInput" type="text" value="' + esc(batchSearchQuery) + '" oninput="filterBatchEditorTable(this.value)" placeholder="🔍 Tìm mã phiếu, nội dung, người đề nghị, nhà cung cấp..." style="flex:1; min-width:260px; padding:6px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:4px;">' +
+          '</div>';
+
+        html += '<div id="batchEditorTableWrap">' + renderEditorTableHtml() + '</div>';
+
+        html += '<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">' +
+          '<input id="batchTitle" value="' + esc(editingBatch ? (editingBatch.title || '') : '') + '" placeholder="Tên/ghi chú đợt (tuỳ chọn)" style="width:320px; padding:6px 8px; font-size:13px; border:1px solid #cbd5e1; border-radius:4px;"> ';
+        if (editingBatch) {
+          html += '<button type="button" id="btnSaveBatchEdit" onclick="savePaymentBatchEdit()" style="background:#f59e0b; color:#000; font-weight:bold; border:none; padding:7px 14px; border-radius:4px; cursor:pointer;">💾 Lưu điều chỉnh đợt ' + esc(editingBatch.code) + '</button>' +
+            '<button type="button" onclick="cancelEditPaymentBatch()" style="background:#6c757d; color:#fff; border:none; padding:7px 12px; border-radius:4px; cursor:pointer;">Hủy sửa</button>';
+        } else {
+          html += '<button type="button" onclick="createPaymentBatch()" style="background:#198754; color:#fff; font-weight:bold; border:none; padding:7px 14px; border-radius:4px; cursor:pointer;">📤 Tạo đợt trình</button>';
+        }
+        html += '</div></div>';
+
+        html += '<h4 style="margin-top:20px;">2. Các đợt đã tạo</h4>';
+        if (!cachedBatches.length) html += '<p>Chưa có đợt nào.</p>';
+        cachedBatches.forEach((b) => {
+          const sum = (k) => b.items.reduce((s, it) => s + Number(it[k] || 0), 0);
+          html += '<div style="border:1px solid #ddd; border-radius:6px; padding:8px; margin-bottom:10px;">' +
+            '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"><strong>' + esc(b.code) + ' — ' + esc(b.status) + '</strong>' +
+            '<span>' + esc(b.title || '') + ' · Người tạo: ' + esc(b.createdBy && b.createdBy.fullName) + '</span></div>' +
+            '<table style="width:100%; border-collapse:collapse; margin-top:6px;"><tr><th style="' + th + '">STT</th><th style="' + th + '">Mã phiếu</th><th style="' + th + '">Nội dung thanh toán</th><th style="' + th + '">Người đề nghị</th><th style="' + th + '">Đơn vị thụ hưởng</th><th style="' + th + '">Tổng</th><th style="' + th + '">Thanh toán đợt này</th><th style="' + th + '">Để lại</th></tr>';
+          b.items.forEach((it, i) => {
+            html += '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + ' white-space:nowrap;">' + esc(it.requestCode || '') + '</td><td style="' + td + '">' + esc(it.content) + '</td><td style="' + td + '">' + esc(it.requester) + '</td><td style="' + td + '">' + esc(it.beneficiary) + '</td>' +
+              '<td style="' + td + ' text-align:right;">' + fmt(it.total) + '</td><td style="' + td + ' text-align:right;">' + fmt(it.payAmount) + '</td><td style="' + td + ' text-align:right;">' + (it.remain ? fmt(it.remain) : '-') + '</td></tr>';
+          });
+          html += '<tr><td colspan="5" style="' + td + ' text-align:right;"><b>Cộng</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('total')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('payAmount')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('remain')) + '</b></td></tr></table>' +
+            '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">' +
+            '<button type="button" onclick="exportPaymentBatch(\'' + b._id + '\', \'' + esc(b.code) + '\')" style="background:#1d6f42; color:#fff;">📊 Xuất Excel</button>';
+          if (b.status === 'Đã trình') {
+            html += '<button type="button" onclick="startEditPaymentBatch(\'' + b._id + '\')" style="background:#ffc107; color:#000; font-weight:bold;">✏️ Sửa đợt</button>';
+            if (canPay) html += '<button type="button" onclick="payPaymentBatch(\'' + b._id + '\')" style="background:#0d6efd; color:#fff;">✅ Xác nhận đã chi tiền</button>';
+            html += '<button type="button" onclick="cancelPaymentBatch(\'' + b._id + '\')" style="background:#dc3545; color:#fff;">Hủy đợt</button>';
+          }
+          html += '</div></div>';
+        });
+        body.innerHTML = html;
+      }
 
       async function renderBatchModal() {
         const body = document.getElementById('batchBody');
@@ -4247,65 +4484,41 @@
         try {
           const [elig, batches] = await Promise.all([api('/api/payment-batches/eligible'), api('/api/payment-batches')]);
           eligible = elig;
-          const canPay = PAY_ROLES.includes(role());
-          const th = 'border:1px solid #ccc; padding:4px 6px; background:#f1f5f9; font-size:12px;';
-          const td = 'border:1px solid #ccc; padding:4px 6px; font-size:12px;';
-          let html = '<h4>1. Chọn phiếu đưa vào đợt mới</h4>';
-          if (!eligible.length) {
-            html += '<p>Không có phiếu nào đủ điều kiện (đã duyệt xong, chưa thanh toán, chưa thuộc đợt nào).</p>';
-          } else {
-            html += '<table style="width:100%; border-collapse:collapse;"><tr><th style="' + th + '"></th><th style="' + th + '">Mã phiếu</th><th style="' + th + '">Nội dung</th><th style="' + th + '">Người đề nghị</th><th style="' + th + '">Đơn vị thụ hưởng</th><th style="' + th + '">Còn phải trả</th><th style="' + th + '">Thanh toán đợt này</th></tr>';
-            eligible.forEach((r, i) => {
-              html += '<tr><td style="' + td + '"><input type="checkbox" class="bt-chk" data-i="' + i + '"></td>' +
-                '<td style="' + td + '">' + esc(r.requestCode) + '</td><td style="' + td + '">' + esc(r.title) + '</td>' +
-                '<td style="' + td + '">' + esc(r.createdBy) + '</td><td style="' + td + '">' + esc(r.supplierName) + '</td>' +
-                '<td style="' + td + ' text-align:right;">' + fmt(r.remaining) + '</td>' +
-                '<td style="' + td + '"><input type="number" class="bt-amt" data-i="' + i + '" value="' + r.remaining + '" min="1" max="' + r.remaining + '" style="width:120px;"></td></tr>';
-            });
-            html += '</table><div style="margin-top:8px;"><input id="batchTitle" placeholder="Tên/ghi chú đợt (tuỳ chọn)" style="width:320px;"> ' +
-              '<button type="button" onclick="createPaymentBatch()" style="background:#198754; color:#fff;">📤 Tạo đợt trình</button></div>';
-          }
-          html += '<h4 style="margin-top:20px;">2. Các đợt đã tạo</h4>';
-          if (!batches.length) html += '<p>Chưa có đợt nào.</p>';
-          batches.forEach((b) => {
-            const sum = (k) => b.items.reduce((s, it) => s + Number(it[k] || 0), 0);
-            html += '<div style="border:1px solid #ddd; border-radius:6px; padding:8px; margin-bottom:10px;">' +
-              '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"><strong>' + esc(b.code) + ' — ' + esc(b.status) + '</strong>' +
-              '<span>' + esc(b.title || '') + ' · Người tạo: ' + esc(b.createdBy && b.createdBy.fullName) + '</span></div>' +
-              '<table style="width:100%; border-collapse:collapse; margin-top:6px;"><tr><th style="' + th + '">STT</th><th style="' + th + '">Nội dung thanh toán</th><th style="' + th + '">Người đề nghị</th><th style="' + th + '">Đơn vị thụ hưởng</th><th style="' + th + '">Tổng</th><th style="' + th + '">Thanh toán đợt này</th><th style="' + th + '">Để lại</th></tr>';
-            b.items.forEach((it, i) => {
-              html += '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '">' + esc(it.content) + '</td><td style="' + td + '">' + esc(it.requester) + '</td><td style="' + td + '">' + esc(it.beneficiary) + '</td>' +
-                '<td style="' + td + ' text-align:right;">' + fmt(it.total) + '</td><td style="' + td + ' text-align:right;">' + fmt(it.payAmount) + '</td><td style="' + td + ' text-align:right;">' + (it.remain ? fmt(it.remain) : '-') + '</td></tr>';
-            });
-            html += '<tr><td colspan="4" style="' + td + ' text-align:right;"><b>Cộng</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('total')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('payAmount')) + '</b></td><td style="' + td + ' text-align:right;"><b>' + fmt(sum('remain')) + '</b></td></tr></table>' +
-              '<div style="margin-top:6px; display:flex; gap:6px;">' +
-              '<button type="button" onclick="exportPaymentBatch(\'' + b._id + '\', \'' + esc(b.code) + '\')" style="background:#1d6f42; color:#fff;">📊 Xuất Excel</button>';
-            if (b.status === 'Đã trình') {
-              if (canPay) html += '<button type="button" onclick="payPaymentBatch(\'' + b._id + '\')" style="background:#0d6efd; color:#fff;">✅ Xác nhận đã chi tiền</button>';
-              html += '<button type="button" onclick="cancelPaymentBatch(\'' + b._id + '\')" style="background:#dc3545; color:#fff;">Hủy đợt</button>';
-            }
-            html += '</div></div>';
-          });
-          body.innerHTML = html;
+          cachedBatches = batches;
+          drawBatchModalContent();
         } catch (e) {
           body.innerHTML = '<p style="color:#dc3545;">❌ ' + esc(e.message) + '</p>';
         }
       }
 
       window.createPaymentBatch = async function () {
-        const items = [];
-        document.querySelectorAll('.bt-chk:checked').forEach((chk) => {
-          const i = Number(chk.dataset.i);
-          const amt = document.querySelector('.bt-amt[data-i="' + i + '"]');
-          items.push({ requestId: eligible[i]._id, payAmount: Number(amt.value) });
-        });
+        const items = batchEditorRows
+          .filter((r) => r.selected)
+          .map((r) => ({ requestId: r.requestId, payAmount: Number(r.payAmount), note: r.note || '' }));
         if (!items.length) { alert('Vui lòng chọn ít nhất một phiếu!'); return; }
         try {
           const title = (document.getElementById('batchTitle') || {}).value || '';
           const r = await api('/api/payment-batches', { method: 'POST', body: JSON.stringify({ items, title }) });
           alert('✅ ' + r.message);
           await renderBatchModal();
-          if (typeof window.loadRequests === 'function') window.loadRequests();
+          if (typeof window.loadRequests === 'function') await window.loadRequests();
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+
+      window.savePaymentBatchEdit = async function () {
+        if (!editingBatchId) return;
+        const items = batchEditorRows
+          .filter((r) => r.selected)
+          .map((r) => ({ requestId: r.requestId, payAmount: Number(r.payAmount), note: r.note || '' }));
+        if (!items.length) { alert('Đợt trình phải có ít nhất một phiếu!'); return; }
+        try {
+          const title = (document.getElementById('batchTitle') || {}).value || '';
+          const r = await api('/api/payment-batches/' + editingBatchId, { method: 'PUT', body: JSON.stringify({ items, title }) });
+          alert('✅ ' + r.message);
+          editingBatchId = '';
+          batchSearchQuery = '';
+          await renderBatchModal();
+          if (typeof window.loadRequests === 'function') await window.loadRequests();
         } catch (e) { alert('❌ ' + e.message); }
       };
 
@@ -4314,8 +4527,9 @@
         try {
           const r = await api('/api/payment-batches/' + id + '/pay', { method: 'PUT', body: '{}' });
           alert('✅ ' + r.message);
+          if (editingBatchId === String(id)) editingBatchId = '';
           await renderBatchModal();
-          if (typeof window.loadRequests === 'function') window.loadRequests();
+          if (typeof window.loadRequests === 'function') await window.loadRequests();
         } catch (e) { alert('❌ ' + e.message); }
       };
 
@@ -4324,7 +4538,9 @@
         try {
           const r = await api('/api/payment-batches/' + id, { method: 'DELETE' });
           alert('✅ ' + r.message);
+          if (editingBatchId === String(id)) editingBatchId = '';
           await renderBatchModal();
+          if (typeof window.loadRequests === 'function') await window.loadRequests();
         } catch (e) { alert('❌ ' + e.message); }
       };
 
@@ -4343,7 +4559,57 @@
         } catch (e) { alert('❌ ' + e.message); }
       };
 
-      // Thêm nút vào thanh công cụ cho đúng role
+      window.openBatchRequestDetail = function (requestId) {
+        if (!requestId) return;
+        const detailModal = document.getElementById('detailModal');
+        if (detailModal) detailModal.style.zIndex = '10002';
+        if (typeof window.showDetailModal === 'function') {
+          window.showDetailModal(String(requestId));
+        }
+      };
+
+      window.approvePaymentBatch = async function (id, step) {
+        const label = step === 'gd' ? 'Giám đốc duyệt chi' : 'Kế toán trưởng duyệt đợt';
+        const comment = (prompt('Nhập ý kiến (có thể để trống) rồi bấm OK để ' + label + ':') ?? null);
+        if (comment === null) return;
+        try {
+          const r = await api('/api/payment-batches/' + id + '/approve', {
+            method: 'PUT',
+            body: JSON.stringify({ comment: String(comment).trim() })
+          });
+          alert('✅ ' + r.message);
+          await renderBatchModal();
+        } catch (e) {
+          alert('❌ ' + e.message);
+        }
+      };
+
+      function countPendingForRole(list) {
+        const r = role();
+        const arr = Array.isArray(list) ? list : [];
+        if (r === 'ktt') return arr.filter((b) => b.status === 'Đã trình').length;
+        if (r === 'giam_doc') return arr.filter((b) => b.status === 'Đã trình' || b.status === 'KTT đã duyệt').length;
+        return arr.filter((b) => b.status !== 'Đã chi' && b.status !== 'Đã hủy').length;
+      }
+
+      function updateBatchBadgeCount(list) {
+        const badge = document.getElementById('batchPendingBadge');
+        if (!badge) return;
+        const n = countPendingForRole(list);
+        badge.textContent = String(n);
+        badge.style.display = n > 0 ? 'inline-block' : 'none';
+      }
+
+      async function pollBatchBadge() {
+        if (!sessionStorage.getItem('authToken') || typeof currentUser === 'undefined' || !currentUser || !VIEW_ROLES.includes(role())) return;
+        try {
+          const list = await api('/api/payment-batches');
+          cachedBatches = Array.isArray(list) ? list : [];
+          updateBatchBadgeCount(cachedBatches);
+        } catch (_) { /* bỏ qua */ }
+      }
+
+      // Thêm nút vào thanh công cụ cho đúng role (kèm số đếm đợt chờ duyệt/chi)
       function addButton() {
         if (typeof currentUser === 'undefined' || !currentUser || !VIEW_ROLES.includes(role()) || document.getElementById('btnPaymentBatch')) return;
         const anchor = document.getElementById('btnExportExcel');
