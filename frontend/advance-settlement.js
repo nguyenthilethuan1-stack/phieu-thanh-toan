@@ -717,9 +717,13 @@
         : `${apiBase}/api/requests`;
       const method = editingAdvanceRequestId ? "PUT" : "POST";
 
+      const authToken = sessionStorage.getItem("authToken") || "";
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: Object.assign(
+          { "Content-Type": "application/json" },
+          authToken ? { Authorization: "Bearer " + authToken } : {}
+        ),
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -1212,7 +1216,10 @@
         if (!Array.isArray(window.allUsersCache) || window.allUsersCache.length === 0) {
           try {
             const apiBase = window.API_BASE_URL || "";
-            const resUsers = await fetch(`${apiBase}/api/users`);
+            const authToken = sessionStorage.getItem("authToken") || "";
+        const resUsers = await fetch(`${apiBase}/api/users`, {
+          headers: authToken ? { Authorization: "Bearer " + authToken } : {}
+        });
             if (resUsers.ok) {
               const fetched = await resUsers.json();
               if (Array.isArray(fetched)) {
@@ -1687,9 +1694,13 @@
 
     if (btnEl) btnEl.disabled = true;
     try {
+      const authToken = sessionStorage.getItem("authToken") || "";
       const res = await fetch(`${apiBase}/api/requests/${reqId}/post-settlement`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: Object.assign(
+          { "Content-Type": "application/json" },
+          authToken ? { Authorization: "Bearer " + authToken } : {}
+        ),
         body: JSON.stringify(payload)
       });
       const data = await res.json();

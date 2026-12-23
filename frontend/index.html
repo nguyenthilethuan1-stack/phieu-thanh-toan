@@ -710,8 +710,8 @@
         try {
           const url = typeof input === 'string' ? input : (input && input.url) || '';
           const token = sessionStorage.getItem('authToken');
-          if (token && url.startsWith(API_BASE_URL)) {
-            init = init || {};
+          if (token && (url.startsWith(API_BASE_URL) || url.startsWith('/api/'))) {
+            init = Object.assign({}, init || {});
             const headers = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
             if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
             init.headers = headers;
@@ -4162,7 +4162,7 @@
       alert('File này chưa hỗ trợ bật hộp thoại máy in trực tiếp.');
     }
   </script>
-  <script src="./advance-settlement.js?v=1797928762949"></script>
+  <script src="./advance-settlement.js?v=1798009248818"></script>
 
   <!-- Modal Xem File Chuyên Nghiệp -->
   <div id="filePreviewModal"

@@ -8,7 +8,32 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const app = express();
-app.use(cors());
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://phieu-thanh-toan.vercel.app',
+  'https://nguyenthilethuan1-stack.github.io',
+  'http://localhost:5500',
+  'http://127.0.0.1:5500',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5000',
+  'http://127.0.0.1:5000'
+];
+const envOriginsRaw = process.env.ALLOWED_ORIGINS || process.env.CORS_ORIGINS || '';
+const ALLOWED_ORIGINS = new Set([
+  ...DEFAULT_ALLOWED_ORIGINS,
+  ...String(envOriginsRaw).split(',').map((s) => s.trim()).filter(Boolean)
+]);
+const IS_PROD = process.env.NODE_ENV === 'production';
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || ALLOWED_ORIGINS.has(origin) || (!IS_PROD && origin === 'null')) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin không được phép truy cập API!'));
+  },
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json({ limit: '200mb' }));
 app.use(express.urlencoded({ limit: '200mb', extended: true }));
 const APPS_SCRIPT_URL =
@@ -856,10 +881,20 @@ app.post('/api/logout', (req, res) => {
   res.json({ success: true });
 });
 
+function requireAdmin(req, res, next) {
+  if (normKey(req.user && req.user.role) !== 'admin') {
+    return res.status(403).json({ error: 'Chỉ quản trị viên (admin) mới có quyền thực hiện thao tác này!' });
+  }
+  next();
+}
+
 app.post('/api/login', async (req, res) => {
   try {
-    const { username, password } = req.body;
-    const user = await User.findOne({ username, password });
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
+      return res.status(400).json({ error: 'Tên đăng nhập và mật khẩu không hợp lệ!' });
+    }
+    const user = await User.findOne({ username: username.trim(), password });
     if (user) {
       const token = signAuthToken(user._id);
       const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
@@ -877,24 +912,29 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-app.get('/api/users', async (req, res) => {
+app.get('/api/users', requireAuth, async (req, res) => {
   try {
-    const users = await User.find().select('-password');
+    const isAdmin = normKey(req.user.role) === 'admin';
+    const fields = isAdmin ? '-password' : 'username fullName department role managerId';
+    const users = await User.find().select(fields).lean();
     res.json(users);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/users', async (req, res) => {
+app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { username, password, fullName, department, role, managerId, zaloPhone } = req.body;
-    const existing = await User.findOne({ username });
+    const { username, password, fullName, department, role, managerId, zaloPhone } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
+      return res.status(400).json({ error: 'Tên đăng nhập và mật khẩu không hợp lệ!' });
+    }
+    const existing = await User.findOne({ username: username.trim() });
     if (existing) {
       return res.status(400).json({ error: 'Tên đăng nhập đã tồn tại!' });
     }
     const newUser = new User({
-      username,
+      username: username.trim(),
       password,
       fullName,
       department,
@@ -903,13 +943,14 @@ app.post('/api/users', async (req, res) => {
       zaloPhone: normalizeVnPhone(zaloPhone || '')
     });
     await newUser.save();
-    res.status(201).json({ message: 'Tạo tài khoản thành công!', user: newUser });
+    const { password: _pw, ...safeUser } = newUser.toObject();
+    res.status(201).json({ message: 'Tạo tài khoản thành công!', user: safeUser });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/users/:id', async (req, res) => {
+app.delete('/api/users/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     await User.findByIdAndDelete(req.params.id);
     res.json({ message: 'Xóa tài khoản thành công!' });
@@ -918,11 +959,18 @@ app.delete('/api/users/:id', async (req, res) => {
   }
 });
 
-app.put('/api/users/:username/change-password', async (req, res) => {
+app.put('/api/users/:username/change-password', requireAuth, async (req, res) => {
   try {
     const { username } = req.params;
-    const { oldPassword, newPassword } = req.body;
-    const user = await User.findOne({ username });
+    const isAdmin = normKey(req.user.role) === 'admin';
+    if (!isAdmin && normKey(req.user.username) !== normKey(username)) {
+      return res.status(403).json({ error: 'Bạn chỉ được đổi mật khẩu của chính mình!' });
+    }
+    const { oldPassword, newPassword } = req.body || {};
+    if (typeof oldPassword !== 'string' || typeof newPassword !== 'string' || !newPassword) {
+      return res.status(400).json({ error: 'Mật khẩu không hợp lệ!' });
+    }
+    const user = await User.findOne({ username: String(username) });
     if (!user) {
       return res.status(404).json({ error: 'Không tìm thấy người dùng!' });
     }
@@ -937,7 +985,7 @@ app.put('/api/users/:username/change-password', async (req, res) => {
   }
 });
 
-app.post('/api/requests', async (req, res) => {
+app.post('/api/requests', requireAuth, async (req, res) => {
   try {
     const {
       title, generalTitle, amount, costType, department, supplierName, bankAccount,
@@ -1140,33 +1188,37 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
   }
 });
 
-app.get('/api/requests', async (req, res) => {
+app.get('/api/requests', requireAuth, async (req, res) => {
   try {
-    const { role, department, username, status, departmentFilter, onlyDeleted } = req.query;
+    const { status, departmentFilter, onlyDeleted } = req.query;
+    // Luôn lấy danh tính và role từ token/DB (req.user), không tin query từ client
+    const role = normKey(req.user.role);
+    const department = String(req.user.department || '').trim();
+    const username = String(req.user.username || '').trim();
+    const fullName = String(req.user.fullName || '').trim();
     let query = {};
 
     if (onlyDeleted === 'true') {
       query.isDeleted = true;
+      if (role !== 'admin') {
+        query.createdBy = { $in: [fullName, username].filter(Boolean) };
+      }
     } else {
       query.isDeleted = { $ne: true };
     }
 
     if (role === 'nhanvien') {
-      const user = await User.findOne({ username });
-      if (user) {
-        query.createdBy = { $in: [user.fullName, username] };
-      } else {
-        query.createdBy = username;
-      }
+      query.createdBy = { $in: [fullName, username].filter(Boolean) };
     } else if (role === 'tbp') {
       if (department) {
-        query.department = { $regex: new RegExp('^' + department.trim() + '$', 'i') };
+        const escapedDept = department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        query.department = { $regex: new RegExp('^' + escapedDept + '$', 'i') };
       } else {
         query.department = 'KHÔNG_CÓ_BỘ_PHẬN';
       }
     }
 
-    if (departmentFilter && role !== 'tbp') {
+    if (departmentFilter && typeof departmentFilter === 'string' && role !== 'tbp') {
       query.department = departmentFilter;
     }
 
@@ -1192,7 +1244,7 @@ app.get('/api/requests', async (req, res) => {
   }
 });
 
-app.put('/api/users/:id', async (req, res) => {
+app.put('/api/users/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { username, password, fullName, department, role, managerId, zaloPhone } = req.body;
     const updateData = {};
@@ -1369,7 +1421,7 @@ async function handleBulkPayment(req, res) {
 app.post('/api/tickets/bulk-payment', requireAuthOrLegacy, handleBulkPayment);
 app.post('/api/requests/bulk-payment', requireAuthOrLegacy, handleBulkPayment);
 // Lấy số phiếu tiếp theo theo phòng ban + tháng hiện tại trên toàn bộ database (không lọc theo user)
-app.get('/api/next-request-code', async (req, res) => {
+app.get('/api/next-request-code', requireAuth, async (req, res) => {
   try {
     const department = String(req.query.department || '').trim();
     const nextCode = await allocateNextRequestCode(department);
@@ -1612,7 +1664,7 @@ app.put('/api/requests/:id/revoke-approval', requireAuthOrLegacy, async (req, re
 });
 
 // API Upload file lẻ trả về đường dẫn URL công khai
-app.post('/api/upload', upload.array('files'), (req, res) => {
+app.post('/api/upload', requireAuth, upload.array('files'), (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ error: 'Không có file nào được tải lên!' });
@@ -1675,7 +1727,7 @@ app.delete('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
   }
 });
 // API Sao lưu tay lên Google Drive (dành cho admin)
-app.post('/api/backup/drive', async (req, res) => {
+app.post('/api/backup/drive', requireAuth, requireAdmin, async (req, res) => {
   try {
     const result = await pushBackupSnapshotToDrive('manual', { force: true });
     if (!result.ok) {
@@ -1691,7 +1743,7 @@ app.post('/api/backup/drive', async (req, res) => {
 });
 
 // API Khôi phục dữ liệu từ bản sao lưu JSON (upsert theo _id để tránh trùng lặp)
-app.post('/api/requests/restore-backup', async (req, res) => {
+app.post('/api/requests/restore-backup', requireAuth, requireAdmin, async (req, res) => {
   try {
     const rawList = Array.isArray(req.body) ? req.body : req.body?.requests;
     if (!Array.isArray(rawList) || rawList.length === 0) {
@@ -2204,8 +2256,16 @@ app.get('/api/payment-batches/:id/export', requireAuth, requireBatchRole(BATCH_V
   }
 });
 
-app.put('/api/requests/:id/restore', async (req, res) => {
+app.put('/api/requests/:id/restore', requireAuth, async (req, res) => {
   try {
+    const existing = await PaymentRequest.findById(req.params.id).lean();
+    if (!existing) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu cần khôi phục!' });
+    }
+    const isAdmin = normKey(req.user.role) === 'admin';
+    if (!isAdmin && !isRequestCreator(existing, getActor(req.user))) {
+      return res.status(403).json({ error: 'Chỉ người lập phiếu hoặc admin mới được khôi phục phiếu này!' });
+    }
     const restored = await PaymentRequest.findByIdAndUpdate(
       req.params.id,
       {
