@@ -702,6 +702,11 @@
       : 'https://phieu-thanh-toan.onrender.com';
 
     window.API_BASE_URL = API_BASE_URL;
+    window.escapeHtml = function (s) {
+      return String(s ?? '').replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    };
 
     // Tự động đính kèm token đăng nhập vào mọi request tới API
     (function () {
@@ -1896,11 +1901,11 @@
 
         tr.innerHTML = `
           ${bulkCheckboxCell}
-            <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${maPhieuHienThi}</td>
+            <td style="text-align: center; font-weight: bold; color: #007bff; cursor: pointer;" onclick="showDetailModal('${req._id || req.id}')">${escapeHtml(maPhieuHienThi)}</td>
             <td style="text-align: center;">${slipTypeBadge}</td>
-            <td style="text-align: center;">${ngayTao}</td>
-            <td>${req.createdBy || ''}</td>
-            <td>${displayTitle}</td>
+            <td style="text-align: center;">${escapeHtml(ngayTao)}</td>
+            <td>${escapeHtml(req.createdBy || '')}</td>
+            <td>${escapeHtml(displayTitle)}</td>
             <td style="text-align: right;">${req.amount ? Number(req.amount).toLocaleString('vi-VN') : '0'}</td>
             <td style="width: auto; white-space: nowrap;">${stepsHTML}</td>
             <td style="text-align: center; white-space: nowrap;">
@@ -2011,9 +2016,9 @@
           detailsRowsHTML += `
             <tr>
               <td style="text-align: center;">${idx + 1}</td>
-              <td>${docNo}</td>
-              <td>${ngayCT}</td>
-              <td>${desc}</td>
+              <td>${escapeHtml(docNo)}</td>
+              <td>${escapeHtml(ngayCT)}</td>
+              <td>${escapeHtml(desc)}</td>
               <td style="text-align: right; font-weight: 500;">${Number(amt).toLocaleString('vi-VN')}</td>
               <td>${fileLinksHtml}</td>
             </tr>
@@ -2124,7 +2129,7 @@
       const savedNote = req.rejectReason || req.comment || '';
       const noteDisplayHtml = savedNote
         ? `<div style="margin-bottom: 10px; padding: 8px 10px; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 3px; font-size: 12px; color: #664d03;">
-             <strong>Ghi chú / Lý do đã lưu:</strong> ${savedNote}
+             <strong>Ghi chú / Lý do đã lưu:</strong> ${escapeHtml(savedNote)}
            </div>`
         : '';
 
@@ -2142,7 +2147,7 @@
             ${noteDisplayHtml}
             ${canApprove ? `
               <label for="approvalCommentInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #333;">💬 Ý kiến phê duyệt / Lý do từ chối:</label>
-              <textarea id="approvalCommentInput" rows="2" placeholder="Nhập ghi chú hoặc lý do từ chối (nếu có)..." style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">${savedNote}</textarea>
+              <textarea id="approvalCommentInput" rows="2" placeholder="Nhập ghi chú hoặc lý do từ chối (nếu có)..." style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">${escapeHtml(savedNote)}</textarea>
             ` : ''}
             ${approveButtonsHtml}
             ${paymentCheckboxSection}
@@ -2158,11 +2163,11 @@
         modalContent.innerHTML = `
           <div style="margin-bottom: 15px;">
             <h3 style="margin-top: 0; color: #007bff;">Chi Tiết Phiếu</h3>
-            <p style="margin: 4px 0;"><strong>Số phiếu:</strong> ${req.requestCode || ''}</p>
-            <p style="margin: 4px 0;"><strong>Tiêu đề:</strong> ${req.title || ''}</p>
-            <p style="margin: 4px 0;"><strong>Người tạo:</strong> ${req.createdBy || ''} | <strong>Bộ phận:</strong> ${req.department || ''}</p>
-            <p style="margin: 4px 0;"><strong>Nhà cung cấp:</strong> ${req.supplierName || ''} - <strong>TK:</strong> ${req.bankAccount || ''}</p>
-            <p style="margin: 4px 0;"><strong>Trạng thái hiện tại:</strong> ${req.status || ''}</p>
+            <p style="margin: 4px 0;"><strong>Số phiếu:</strong> ${escapeHtml(req.requestCode || '')}</p>
+            <p style="margin: 4px 0;"><strong>Tiêu đề:</strong> ${escapeHtml(req.generalTitle || req.title || '')}</p>
+            <p style="margin: 4px 0;"><strong>Người tạo:</strong> ${escapeHtml(req.createdBy || '')} | <strong>Bộ phận:</strong> ${escapeHtml(req.department || '')}</p>
+            <p style="margin: 4px 0;"><strong>Nhà cung cấp:</strong> ${escapeHtml(req.supplierName || '')} - <strong>TK:</strong> ${escapeHtml(req.bankAccount || '')}</p>
+            <p style="margin: 4px 0;"><strong>Trạng thái hiện tại:</strong> ${escapeHtml(req.status || '')}</p>
           </div>
           ${paidPendingBannerHtml}
           ${paymentOrderBannerHtml}
@@ -4618,9 +4623,11 @@
         b.type = 'button';
         b.id = 'btnPaymentBatch';
         b.onclick = window.openBatchModal;
-        b.style.cssText = 'padding: 6px 12px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;';
-        b.innerText = '💸 Đợt trình thanh toán';
+        b.style.cssText = 'padding: 6px 12px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;';
+        b.innerHTML = '<span>💸 Đợt trình thanh toán</span><span id="batchPendingBadge" style="display:none; background:#dc3545; color:#fff; border-radius:10px; padding:0 6px; font-size:11px; font-weight:bold;">0</span>';
         anchor.insertAdjacentElement('afterend', b);
+        setTimeout(pollBatchBadge, 800);
+        setInterval(pollBatchBadge, 60000);
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton); else addButton();
     })();
@@ -4695,8 +4702,12 @@
         if (!n) return;
         await fetch(API_BASE_URL + '/api/notifications/read', { method: 'PUT', headers: headers(), body: JSON.stringify({ id: n._id }) });
         document.getElementById('notifPanel').style.display = 'none';
-        try { if (typeof window.loadRequests === 'function') await window.loadRequests(); } catch (e) { /* bỏ qua */ }
-        if (typeof window.showDetailModal === 'function') window.showDetailModal(n.requestId);
+        if (n.type === 'payment_batch' && typeof window.openBatchModal === 'function') {
+          window.openBatchModal();
+        } else {
+          try { if (typeof window.loadRequests === 'function') await window.loadRequests(); } catch (e) { /* bỏ qua */ }
+          if (typeof window.showDetailModal === 'function') window.showDetailModal(n.requestId);
+        }
         poll();
       };
 

@@ -34,11 +34,20 @@ app.use(cors({
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  next();
+});
 app.use(express.json({ limit: '200mb' }));
 app.use(express.urlencoded({ limit: '200mb', extended: true }));
-const APPS_SCRIPT_URL =
-  process.env.GOOGLE_APPS_SCRIPT_URL ||
-  'https://script.google.com/macros/s/AKfycbxW8msuUT4zR8Z41k1dWCItlcTy3gt-VOiV20nAc1Ij_Wg6aw3PPo2hvDwsp6dugtcJ/exec';
+const APPS_SCRIPT_URL = String(process.env.GOOGLE_APPS_SCRIPT_URL || '').trim();
+if (!APPS_SCRIPT_URL) {
+  console.warn('⚠️ Chưa cấu hình GOOGLE_APPS_SCRIPT_URL: tính năng đồng bộ file và sao lưu Google Drive sẽ bị bỏ qua.');
+}
 
 function getVietnamYearMonth(dateInput) {
   const parsed = dateInput ? new Date(dateInput) : new Date();
@@ -410,10 +419,31 @@ const storage = multer.diskStorage({
     cb(null, uniqueSuffix + '-' + originalName);
   }
 });
-const upload = multer({ storage: storage });
+const ALLOWED_UPLOAD_EXTS = new Set([
+  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp',
+  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt'
+]);
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 20 * 1024 * 1024, files: 20 },
+  fileFilter: function (req, file, cb) {
+    const ext = path.extname(String(file.originalname || '')).toLowerCase();
+    if (!ALLOWED_UPLOAD_EXTS.has(ext)) {
+      return cb(new Error(`Định dạng file "${ext || 'không xác định'}" không được phép tải lên! Chỉ hỗ trợ ảnh, PDF, Word, Excel, CSV, TXT.`));
+    }
+    cb(null, true);
+  }
+});
 
-// Cho phép truy cập công khai thư mục uploads qua đường dẫn tĩnh HTTP
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Cho phép truy cập công khai thư mục uploads qua đường dẫn tĩnh HTTP (không cho chạy HTML/script)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  setHeaders(res, filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (!['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.pdf'].includes(ext)) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
+  }
+}));
 
 // Chuỗi kết nối MongoDB Atlas
 const MONGO_URI = process.env.MONGO_URI;
@@ -1437,7 +1467,7 @@ async function handlePaymentOrderUpdate(req, res) {
 
 app.patch('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 app.post('/api/requests/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
-app.patch('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
+app.patch('đc/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 app.post('/api/tickets/:id/payment-order', requireAuthOrLegacy, handlePaymentOrderUpdate);
 
 // Đánh dấu "Đã thanh toán" / "Đã lập lệnh" hàng loạt (CHỈ duy nhất role KT_THANHTOAN)
@@ -1762,24 +1792,29 @@ app.put('/api/requests/:id/revoke-approval', requireAuthOrLegacy, async (req, re
   }
 });
 
-// API Upload file lẻ trả về đường dẫn URL công khai
-app.post('/api/upload', requireAuth, upload.array('files'), (req, res) => {
-  try {
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ error: 'Không có file nào được tải lên!' });
+// API Upload file lẻ trả về đường dẫn URL công khai (lọc định dạng & giới hạn 20MB/file)
+app.post('/api/upload', requireAuth, (req, res) => {
+  upload.array('files')(req, res, (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ error: uploadErr.message || 'File tải lên không hợp lệ!' });
     }
-    const fileUrls = req.files.map(file => {
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
-      return {
-        name: Buffer.from(file.originalname, 'latin1').toString('utf8'),
-        data: `${baseUrl}/uploads/${file.filename}`
-      };
-    });
-    res.json({ success: true, files: fileUrls });
-  } catch (err) {
-    console.error('Lỗi upload file:', err);
-    res.status(500).json({ error: err.message });
-  }
+    try {
+      if (!req.files || req.files.length === 0) {
+        return res.status(400).json({ error: 'Không có file nào được tải lên!' });
+      }
+      const fileUrls = req.files.map(file => {
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        return {
+          name: Buffer.from(file.originalname, 'latin1').toString('utf8'),
+          data: `${baseUrl}/uploads/${file.filename}`
+        };
+      });
+      res.json({ success: true, files: fileUrls });
+    } catch (err) {
+      console.error('Lỗi upload file:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
 });
 
 app.delete('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
