@@ -888,14 +888,112 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// --- BĂM MẬT KHẨU (scrypt, tương thích ngược mật khẩu cũ) ---
+function isHashedPassword(stored) {
+  return typeof stored === 'string' && stored.startsWith('scrypt$') && stored.split('$').length === 3;
+}
+
+function hashPassword(plain) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(plain), salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPassword(plain, stored) {
+  if (typeof plain !== 'string' || typeof stored !== 'string' || !stored) {
+    return { matched: false, needsUpgrade: false };
+  }
+  if (isHashedPassword(stored)) {
+    const [, salt, expectedHex] = stored.split('$');
+    try {
+      const derived = crypto.scryptSync(plain, salt, 64);
+      const expected = Buffer.from(expectedHex, 'hex');
+      if (derived.length !== expected.length) return { matched: false, needsUpgrade: false };
+      return { matched: crypto.timingSafeEqual(derived, expected), needsUpgrade: false };
+    } catch (_) {
+      return { matched: false, needsUpgrade: false };
+    }
+  }
+  // Mật khẩu dạng cũ (plaintext): so sánh an toàn và đánh dấu tự nâng cấp lên scrypt sau khi đăng nhập thành công
+  const a = Buffer.from(plain, 'utf8');
+  const b = Buffer.from(stored, 'utf8');
+  const matched = a.length === b.length && crypto.timingSafeEqual(a, b);
+  return { matched, needsUpgrade: matched };
+}
+
+// --- GIỚI HẠN SỐ LẦN ĐĂNG NHẬP SAI (Rate Limit /api/login) ---
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILS_PER_ACCOUNT = 5;
+const LOGIN_MAX_FAILS_PER_IP = 20;
+const loginFailByKey = new Map();
+const loginFailByIp = new Map();
+
+function getClientIp(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xff || req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function pruneFailList(map, key, now) {
+  const arr = (map.get(key) || []).filter((ts) => now - ts < LOGIN_WINDOW_MS);
+  if (arr.length) map.set(key, arr);
+  else map.delete(key);
+  return arr;
+}
+
+function checkLoginRateLimit(ip, usernameLower) {
+  const now = Date.now();
+  const accKey = `${ip}::${usernameLower}`;
+  const accFails = pruneFailList(loginFailByKey, accKey, now);
+  if (accFails.length >= LOGIN_MAX_FAILS_PER_ACCOUNT) {
+    const waitMin = Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - accFails[0])) / 60000));
+    return { blocked: true, error: `Bạn đã nhập sai mật khẩu quá ${LOGIN_MAX_FAILS_PER_ACCOUNT} lần. Vui lòng thử lại sau ${waitMin} phút!` };
+  }
+  const ipFails = pruneFailList(loginFailByIp, ip, now);
+  if (ipFails.length >= LOGIN_MAX_FAILS_PER_IP) {
+    const waitMin = Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - ipFails[0])) / 60000));
+    return { blocked: true, error: `Quá nhiều lần đăng nhập thất bại từ thiết bị này. Vui lòng thử lại sau ${waitMin} phút!` };
+  }
+  return { blocked: false };
+}
+
+function recordLoginFailure(ip, usernameLower) {
+  const now = Date.now();
+  const accKey = `${ip}::${usernameLower}`;
+  if (loginFailByKey.size > 5000) loginFailByKey.clear();
+  if (loginFailByIp.size > 5000) loginFailByIp.clear();
+  const accArr = pruneFailList(loginFailByKey, accKey, now);
+  accArr.push(now);
+  loginFailByKey.set(accKey, accArr);
+  const ipArr = pruneFailList(loginFailByIp, ip, now);
+  ipArr.push(now);
+  loginFailByIp.set(ip, ipArr);
+}
+
+function clearLoginFailures(ip, usernameLower) {
+  loginFailByKey.delete(`${ip}::${usernameLower}`);
+}
+
 app.post('/api/login', async (req, res) => {
   try {
     const { username, password } = req.body || {};
     if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
       return res.status(400).json({ error: 'Tên đăng nhập và mật khẩu không hợp lệ!' });
     }
-    const user = await User.findOne({ username: username.trim(), password });
-    if (user) {
+    const cleanUsername = username.trim();
+    const ip = getClientIp(req);
+    const rate = checkLoginRateLimit(ip, cleanUsername.toLowerCase());
+    if (rate.blocked) {
+      return res.status(429).json({ error: rate.error });
+    }
+
+    const user = await User.findOne({ username: cleanUsername });
+    const check = user ? verifyPassword(password, user.password) : { matched: false, needsUpgrade: false };
+    if (user && check.matched) {
+      clearLoginFailures(ip, cleanUsername.toLowerCase());
+      if (check.needsUpgrade) {
+        user.password = hashPassword(password);
+        await user.save();
+      }
       const token = signAuthToken(user._id);
       const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
       res.setHeader(
@@ -905,6 +1003,7 @@ app.post('/api/login', async (req, res) => {
       const { password: _pw, ...safeUser } = user.toObject();
       res.json({ success: true, token, user: safeUser });
     } else {
+      recordLoginFailure(ip, cleanUsername.toLowerCase());
       res.status(401).json({ error: 'Tên đăng nhập hoặc mật khẩu không đúng!' });
     }
   } catch (err) {
@@ -935,7 +1034,7 @@ app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
     }
     const newUser = new User({
       username: username.trim(),
-      password,
+      password: hashPassword(password),
       fullName,
       department,
       role,
@@ -974,10 +1073,10 @@ app.put('/api/users/:username/change-password', requireAuth, async (req, res) =>
     if (!user) {
       return res.status(404).json({ error: 'Không tìm thấy người dùng!' });
     }
-    if (user.password !== oldPassword) {
+    if (!verifyPassword(oldPassword, user.password).matched) {
       return res.status(400).json({ error: 'Mật khẩu cũ không chính xác!' });
     }
-    user.password = newPassword;
+    user.password = hashPassword(newPassword);
     await user.save();
     res.json({ message: 'Đổi mật khẩu thành công!' });
   } catch (err) {
@@ -1250,7 +1349,7 @@ app.put('/api/users/:id', requireAuth, requireAdmin, async (req, res) => {
     const updateData = {};
 
     if (username !== undefined) updateData.username = username;
-    if (password) updateData.password = password;
+    if (password && typeof password === 'string') updateData.password = hashPassword(password);
     if (fullName !== undefined) updateData.fullName = fullName;
     if (department !== undefined) updateData.department = department;
     if (role !== undefined) updateData.role = role;
@@ -2308,7 +2407,7 @@ async function seedUsers() {
         { username: u.username },
         {
           $set: restUserFields,
-          $setOnInsert: { password: password }
+          $setOnInsert: { password: hashPassword(password) }
         },
         { upsert: true, new: true }
       );
