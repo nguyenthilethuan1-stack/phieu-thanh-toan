@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+backend-phieu/node_modules
 /.pnp
 .pnp.js
 
@@ -18,6 +19,10 @@
 .env.test.local
 .env.production.local
 .env
+
+# handover exports (chứa dữ liệu nhạy cảm — không commit lên Git)
+export-data/
+phieu-thanh-toan-handover.zip
 
 npm-debug.log*
 yarn-debug.log*

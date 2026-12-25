@@ -1226,10 +1226,32 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
     const cleanedDetails = Array.isArray(details)
       ? stripBase64FromDetailsForMongo(details)
       : details;
-    const resetApprovers = collectApproversToReset(existingRequest, req.user);
-    const newRevision = Number(existingRequest.revision || 0) + 1;
+
+    // So sánh tổng tiền và từng dòng số tiền (ép kiểu Number chuẩn)
+    const oldTotalAmount = Number(existingRequest.amount || 0);
+    const newTotalAmount = Number(amount || 0);
+    const oldLineAmounts = (Array.isArray(existingRequest.details) ? existingRequest.details : []).map((d) => Number(d?.amount || 0));
+    const newLineAmounts = (Array.isArray(cleanedDetails) ? cleanedDetails : []).map((d) => Number(d?.amount || 0));
+    let amountChanged = oldTotalAmount !== newTotalAmount || oldLineAmounts.length !== newLineAmounts.length;
+    if (!amountChanged) {
+      for (let i = 0; i < oldLineAmounts.length; i++) {
+        if (oldLineAmounts[i] !== newLineAmounts[i]) {
+          amountChanged = true;
+          break;
+        }
+      }
+    }
+    const isCurrentlyRejected = /từ chối/i.test(String(existingRequest.status || ''));
+    const shouldResetApproval = amountChanged || isCurrentlyRejected;
+
+    const resetApprovers = shouldResetApproval ? collectApproversToReset(existingRequest, req.user) : [];
+    const currentRevision = Number(existingRequest.revision || 0);
+    const nextRevision = shouldResetApproval ? currentRevision + 1 : currentRevision;
+
     const historyEntry = {
-      revision: newRevision,
+      revision: nextRevision,
+      amountChanged,
+      approvalReset: shouldResetApproval,
       resetLevels: resetApprovers.map((a) => a.level),
       resetApprovers,
       editedAt: new Date(),
@@ -1254,38 +1276,51 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
         attachments: sanitizeAttachmentsForMongo(existingRequest.attachments || [])
       }
     };
-    // Giữ nguyên mã phiếu & người lập; reset tiến trình duyệt về đầu
+
+    const setFields = {
+      title,
+      ...(generalTitle !== undefined ? { generalTitle: String(generalTitle || '').trim() } : {}),
+      amount: newTotalAmount,
+      costType, department, supplierName, bankAccount, description,
+      details: cleanedDetails,
+      attachments: sanitizeAttachmentsForMongo(attachments || [])
+    };
+
+    if (shouldResetApproval) {
+      Object.assign(setFields, {
+        status: '1. Chờ Trưởng Bộ phận duyệt',
+        rejectReason: '',
+        comment: '',
+        tbpApprovedAt: null,
+        ktApprovedAt: null,
+        kttApprovedAt: null,
+        pgdApprovedAt: null,
+        gdApprovedAt: null
+      });
+    }
+
+    const updateOps = {
+      $set: setFields,
+      $push: { editHistory: historyEntry }
+    };
+    if (shouldResetApproval) {
+      updateOps.$inc = { revision: 1 };
+    }
+
+    // Giữ nguyên mã phiếu & người lập; chỉ reset tiến trình duyệt nếu thay đổi số tiền (hoặc phiếu đang bị từ chối)
     const updatedRequest = await PaymentRequest.findOneAndUpdate(
       { _id: req.params.id, status: existingRequest.status },
-      {
-        $set: {
-          title,
-          ...(generalTitle !== undefined ? { generalTitle: String(generalTitle || '').trim() } : {}),
-          amount, costType, department, supplierName, bankAccount, description,
-          details: cleanedDetails,
-          attachments: sanitizeAttachmentsForMongo(attachments || []),
-          status: '1. Chờ Trưởng Bộ phận duyệt',
-          rejectReason: '',
-          comment: '',
-          paidStatus: 'Chờ thanh toán',
-          paidDate: '',
-          tbpApprovedAt: null,
-          ktApprovedAt: null,
-          kttApprovedAt: null,
-          pgdApprovedAt: null,
-          gdApprovedAt: null
-        },
-        $push: { editHistory: historyEntry },
-        $inc: { revision: 1 }
-      },
+      updateOps,
       { new: true }
     );
     if (!updatedRequest) {
       return res.status(409).json({ error: 'Phiếu vừa thay đổi trạng thái, vui lòng tải lại rồi thử lại!' });
     }
-    await notifyApproversRequestEdited(updatedRequest, resetApprovers, req.user, editReason).catch((e) => {
-      console.error('[Notify] Lỗi tạo thông báo:', e && e.message);
-    });
+    if (shouldResetApproval && resetApprovers.length > 0) {
+      await notifyApproversRequestEdited(updatedRequest, resetApprovers, req.user, editReason).catch((e) => {
+        console.error('[Notify] Lỗi tạo thông báo:', e && e.message);
+      });
+    }
     const filesToSync = [];
     if (Array.isArray(req.body?.driveAttachments)) {
       filesToSync.push(...req.body.driveAttachments);
@@ -1311,7 +1346,12 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
       });
     }
     scheduleAutoBackupOnChange('update');
-    res.json({ message: 'Cập nhật nội dung phiếu thành công!', request: updatedRequest });
+    const msg = amountChanged
+      ? 'Cập nhật phiếu thành công (đã reset tiến trình duyệt về bước đầu do thay đổi số tiền)!'
+      : (isCurrentlyRejected
+        ? 'Cập nhật phiếu thành công (đã gửi duyệt lại từ bước đầu)!'
+        : 'Cập nhật nội dung phiếu thành công (số tiền không đổi, giữ nguyên tiến trình duyệt)!');
+    res.json({ message: msg, amountChanged, approvalReset: shouldResetApproval, request: updatedRequest });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -88,7 +88,8 @@
       <form id="advanceSettlementForm" style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 18px; background: #ffffff;">
         <div id="advEditReasonBox" style="display: none; margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 4px;">
           <label for="advEditReasonInput" style="font-weight: bold; display: block; margin-bottom: 6px; color: #78350f;">✏️ Lý do sửa phiếu (bắt buộc):</label>
-          <textarea id="advEditReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (phiếu sẽ được duyệt lại từ đầu sau khi lưu)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+          <textarea id="advEditReasonInput" rows="2" placeholder="Nhập lý do sửa phiếu... (Chỉ reset duyệt lại từ đầu nếu thay đổi số tiền; sửa nội dung, diễn giải hoặc file đính kèm sẽ giữ nguyên tiến trình duyệt hiện tại)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"></textarea>
+          <div style="margin-top: 5px; font-size: 11.5px; color: #92400e;">ℹ️ Lưu ý: Chỉ reset duyệt lại từ đầu nếu <b>thay đổi số tiền</b>; sửa tiêu đề, nội dung, diễn giải hoặc file đính kèm sẽ <b>giữ nguyên tiến trình duyệt hiện tại</b>.</div>
         </div>
 
   <div style="border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px;">
