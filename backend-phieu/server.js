@@ -24,9 +24,10 @@ const ALLOWED_ORIGINS = new Set([
   ...String(envOriginsRaw).split(',').map((s) => s.trim()).filter(Boolean)
 ]);
 const IS_PROD = process.env.NODE_ENV === 'production';
+const VERCEL_PREVIEW_RE = /^https:\/\/phieu-thanh-toan(-[a-z0-9-]+)?\.vercel\.app$/i;
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || ALLOWED_ORIGINS.has(origin) || (!IS_PROD && origin === 'null')) {
+    if (!origin || ALLOWED_ORIGINS.has(origin) || VERCEL_PREVIEW_RE.test(origin) || (!IS_PROD && origin === 'null')) {
       return callback(null, true);
     }
     return callback(new Error('Origin không được phép truy cập API!'));

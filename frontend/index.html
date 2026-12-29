@@ -3590,6 +3590,11 @@
         loadUsersList();
       }
 
+      // Đánh thức server Render sớm trong lúc người dùng gõ tài khoản/mật khẩu
+      if (!currentUser && typeof API_BASE_URL === 'string' && API_BASE_URL) {
+        fetch(`${API_BASE_URL}/api/departments`).catch(() => { });
+      }
+
       const loginForm = document.getElementById('loginForm');
       if (loginForm) {
         loginForm.onsubmit = async function (e) {
@@ -3597,28 +3602,66 @@
           const username = document.getElementById('username').value.trim();
           const password = document.getElementById('password').value.trim();
           const loginMessage = document.getElementById('loginMessage');
+          const submitBtn = loginForm.querySelector('button[type="submit"]');
+          const origBtnText = submitBtn ? submitBtn.innerText : '';
 
+          const showLoginNotice = (text, isError) => {
+            if (!loginMessage) return;
+            loginMessage.className = isError ? 'error' : 'success';
+            loginMessage.innerText = text;
+            loginMessage.style.display = 'block';
+          };
+
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = '⏳ Đang đăng nhập...';
+          }
+
+          const maxAttempts = 4;
           try {
-            const res = await fetch(`${API_BASE_URL}/api/login`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username, password })
-            });
-            const data = await res.json();
+            let lastErr = null;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+              try {
+                const res = await fetch(`${API_BASE_URL}/api/login`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ username, password })
+                });
 
-            if (res.ok) {
-              currentUser = data.user;
-              sessionStorage.setItem('user', JSON.stringify(currentUser));
-              if (data.token) sessionStorage.setItem('authToken', data.token);
-              location.reload();
-            } else if (loginMessage) {
-              loginMessage.className = 'error';
-              loginMessage.innerText = '❌ ' + (data.error || 'Đăng nhập thất bại!');
-              loginMessage.style.display = 'block';
+                // Render đang khởi động lại (502/503/504) -> tự thử lại
+                if ([502, 503, 504].includes(res.status) && attempt < maxAttempts) {
+                  showLoginNotice(`⏳ Máy chủ đang khởi động, hệ thống đang tự kết nối lại (${attempt}/${maxAttempts - 1})... vui lòng đợi vài giây!`, false);
+                  await new Promise((r) => setTimeout(r, 4000));
+                  continue;
+                }
+
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                  currentUser = data.user;
+                  sessionStorage.setItem('user', JSON.stringify(currentUser));
+                  if (data.token) sessionStorage.setItem('authToken', data.token);
+                  location.reload();
+                  return;
+                } else {
+                  showLoginNotice('❌ ' + (data.error || 'Đăng nhập thất bại!'), true);
+                  return;
+                }
+              } catch (err) {
+                lastErr = err;
+                if (attempt < maxAttempts) {
+                  showLoginNotice(`⏳ Máy chủ đang khởi động, hệ thống đang tự kết nối lại (${attempt}/${maxAttempts - 1})... vui lòng đợi vài giây!`, false);
+                  await new Promise((r) => setTimeout(r, 4000));
+                  continue;
+                }
+              }
             }
-          } catch (err) {
-            console.error('Lỗi kết nối:', err);
-            alert('Không thể kết nối đến server!');
+            console.error('Lỗi kết nối:', lastErr);
+            showLoginNotice('❌ Máy chủ đang khởi động chậm hoặc mất kết nối mạng. Vui lòng đợi 10–15 giây rồi bấm Đăng nhập lại!', true);
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerText = origBtnText || 'Đăng nhập';
+            }
           }
         };
       }
@@ -3793,6 +3836,11 @@
           const editingId = document.getElementById('editingRequestId').value;
           const amountVal = parseFloat(document.getElementById('lblTotalAmount').innerText.replace(/\./g, '')) || 0;
 
+          const driveQueue = Array.isArray(window.pendingDriveItems)
+            ? window.pendingDriveItems
+            : (typeof pendingDriveItems !== 'undefined' && Array.isArray(pendingDriveItems) ? pendingDriveItems : []);
+          const queuedNames = new Set(driveQueue.map((d) => String(d?.originalName || d?.name || '').trim().toLowerCase()).filter(Boolean));
+
           const details = [];
           document.querySelectorAll('#detailRows tr').forEach(tr => {
             let rowAttachments = [];
@@ -3802,13 +3850,24 @@
               rowAttachments = [];
             }
 
+            // Không gửi trùng chuỗi base64 trong details nếu file đã nằm trong driveAttachments (giảm 50% dung lượng gửi lên Render)
+            const lightRowAttachments = (Array.isArray(rowAttachments) ? rowAttachments : []).map((att) => {
+              if (!att || typeof att !== 'object') return att;
+              const nm = String(att.name || att.fileName || att.originalName || '').trim().toLowerCase();
+              if (nm && queuedNames.has(nm)) {
+                const { data, dataUrl, base64, base64Data, ...metaOnly } = att;
+                return metaOnly;
+              }
+              return att;
+            });
+
             details.push({
               docNo: tr.querySelector('.row-docNo').value,
               docDate: tr.querySelector('.row-docDate').value,
               desc: tr.querySelector('.row-desc').value,
               amount: parseFloat(tr.querySelector('.row-amount').value) || 0,
               note: '',
-              attachments: rowAttachments
+              attachments: lightRowAttachments
             });
           });
 
@@ -3824,7 +3883,7 @@
             details,
             attachments: allAttachments,
             createdBy: currentUser.fullName,
-            driveAttachments: typeof pendingDriveItems !== 'undefined' ? pendingDriveItems : [],
+            driveAttachments: driveQueue,
             ...getActorPayload()
           };
           if (editingId) {
@@ -3856,13 +3915,31 @@
               method = 'PUT';
             }
 
-            const res = await fetch(url, {
-              method,
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            const data = await res.json();
             const messageDiv = document.getElementById('message');
+            let res = null;
+            for (let attempt = 1; attempt <= 2; attempt++) {
+              try {
+                res = await fetch(url, {
+                  method,
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+                if ([502, 503, 504].includes(res.status) && attempt < 2) {
+                  if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
+                  await new Promise((r) => setTimeout(r, 4000));
+                  continue;
+                }
+                break;
+              } catch (netErr) {
+                if (attempt < 2) {
+                  if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
+                  await new Promise((r) => setTimeout(r, 4000));
+                  continue;
+                }
+                throw netErr;
+              }
+            }
+            const data = await res.json().catch(() => ({}));
 
             if (res.ok) {
               if (messageDiv) {
@@ -3880,6 +3957,14 @@
             }
           } catch (err) {
             console.error('Lỗi gửi phiếu:', err);
+            const messageDiv = document.getElementById('message');
+            if (messageDiv) {
+              messageDiv.className = 'error';
+              messageDiv.innerText = '❌ Không thể gửi phiếu do máy chủ đang khởi động lại hoặc file đính kèm quá lớn. Vui lòng đợi vài giây rồi bấm gửi lại!';
+              messageDiv.style.display = 'block';
+            } else {
+              alert('Không thể gửi phiếu do máy chủ đang khởi động lại hoặc file đính kèm quá lớn. Vui lòng thử lại sau vài giây!');
+            }
           }
           finally {
             if (submitBtn) {
