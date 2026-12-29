@@ -257,6 +257,10 @@
     body.role-admin #createFormContainer {
       display: none !important;
     }
+
+    #filePreviewModal {
+      z-index: 99999 !important;
+    }
   </style>
 </head>
 
@@ -3162,7 +3166,11 @@
       renderCurrentModalFile();
 
       const modal = document.getElementById('filePreviewModal');
-      if (modal) modal.style.display = 'flex';
+      if (modal) {
+        if (modal.parentElement !== document.body) document.body.appendChild(modal);
+        modal.style.zIndex = '99999';
+        modal.style.display = 'flex';
+      }
     }
     let activePreviewBlobUrl = '';
 
@@ -3986,30 +3994,60 @@
             }
 
             const messageDiv = document.getElementById('message');
-            let res = null;
-            for (let attempt = 1; attempt <= 2; attempt++) {
-              try {
-                res = await fetch(url, {
-                  method,
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload)
-                });
-                if ([502, 503, 504].includes(res.status) && attempt < 2) {
-                  if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
-                  await new Promise((r) => setTimeout(r, 4000));
-                  continue;
+            const fmtDateVi = (d) => {
+              if (!d) return '—';
+              const dt = new Date(d);
+              return isNaN(dt.getTime()) ? String(d) : dt.toLocaleDateString('vi-VN');
+            };
+            const sendRequestPayload = async (bodyObj) => {
+              let resp = null;
+              for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                  resp = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyObj)
+                  });
+                  if ([502, 503, 504].includes(resp.status) && attempt < 2) {
+                    if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
+                    await new Promise((r) => setTimeout(r, 4000));
+                    continue;
+                  }
+                  break;
+                } catch (netErr) {
+                  if (attempt < 2) {
+                    if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
+                    await new Promise((r) => setTimeout(r, 4000));
+                    continue;
+                  }
+                  throw netErr;
                 }
-                break;
-              } catch (netErr) {
-                if (attempt < 2) {
-                  if (submitBtn) submitBtn.innerText = '⏳ Máy chủ đang khởi động lại, đang thử gửi lại...';
-                  await new Promise((r) => setTimeout(r, 4000));
-                  continue;
+              }
+              return { res: resp, data: await resp.json().catch(() => ({})) };
+            };
+
+            let { res, data } = await sendRequestPayload(payload);
+
+            // Cảnh báo mềm (nghi ngờ trùng trong 30 ngày) -> hỏi xác nhận để gửi kèm forceSave: true
+            if (res.status === 409 && data.duplicateType === 'SOFT_WARNING' && data.canForceSave) {
+              const lines = (Array.isArray(data.warnings) ? data.warnings : []).map((w, idx) =>
+                `${idx + 1}. Mã phiếu: ${w.requestCode} | Ngày lập: ${fmtDateVi(w.submittedAt)} | Người tạo: ${w.createdBy || '—'} | Số tiền: ${Number(w.amount || 0).toLocaleString('vi-VN')} VNĐ\n   (${w.reason})`
+              );
+              const confirmMsg =
+                '⚠️ CẢNH BÁO NGHI NGỜ TRÙNG DỮ LIỆU (30 ngày gần nhất):\n\n' +
+                lines.join('\n') +
+                '\n\n• Bấm [OK] để VẪN TIẾP TỤC LƯU phiếu này.\n• Bấm [Cancel] để HỦY và kiểm tra lại.';
+              if (confirm(confirmMsg)) {
+                ({ res, data } = await sendRequestPayload({ ...payload, forceSave: true }));
+              } else {
+                if (messageDiv) {
+                  messageDiv.className = 'error';
+                  messageDiv.innerText = '⚠️ Đã hủy lưu để kiểm tra lại phiếu nghi ngờ trùng.';
+                  messageDiv.style.display = 'block';
                 }
-                throw netErr;
+                return;
               }
             }
-            const data = await res.json().catch(() => ({}));
 
             if (res.ok) {
               if (messageDiv) {
@@ -4020,6 +4058,22 @@
               resetFormToCreateMode();
               await loadRequests();
               setTimeout(() => { if (messageDiv) messageDiv.style.display = 'none'; }, 3000);
+            } else if (res.status === 409 && data.duplicateType === 'HARD_INVOICE') {
+              const dups = Array.isArray(data.duplicates) ? data.duplicates : [];
+              const detailLines = dups.map((d, idx) =>
+                `${idx + 1}. Số HĐ trùng: ${d.invoiceNo} | Mã phiếu cũ: ${d.requestCode} | Ngày lập: ${fmtDateVi(d.submittedAt)} | Người tạo: ${d.createdBy || '—'} | Số tiền: ${Number(d.amount || 0).toLocaleString('vi-VN')} VNĐ`
+              );
+              const fullAlert = '🚫 CHẶN LƯU — PHÁT HIỆN TRÙNG SỐ HÓA ĐƠN:\n\n' + (detailLines.length ? detailLines.join('\n') : (data.error || ''));
+              if (messageDiv) {
+                messageDiv.className = 'error';
+                messageDiv.innerHTML = '<b>🚫 ' + escapeHtml(data.error || 'Phát hiện trùng Số hóa đơn!') + '</b>' +
+                  (dups.length ? '<ul style="margin:6px 0 0 18px; padding:0; text-align:left;">' + dups.map((d) =>
+                    `<li>Số HĐ: <b>${escapeHtml(d.invoiceNo)}</b> — Mã phiếu: <b>${escapeHtml(d.requestCode)}</b> — Ngày lập: ${escapeHtml(fmtDateVi(d.submittedAt))} — Người tạo: ${escapeHtml(d.createdBy || '—')} — Số tiền: <b>${Number(d.amount || 0).toLocaleString('vi-VN')} VNĐ</b></li>`
+                  ).join('') + '</ul>' : '');
+                messageDiv.style.display = 'block';
+                messageDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              alert(fullAlert);
             } else if (messageDiv) {
               messageDiv.className = 'error';
               messageDiv.innerText = '❌ ' + (data.error || 'Lưu phiếu thất bại!');
@@ -4327,7 +4381,7 @@
 
   <!-- Modal Xem File Chuyên Nghiệp -->
   <div id="filePreviewModal"
-    style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; font-family: Arial, sans-serif;">
+    style="display: none; position: fixed; z-index: 99999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; font-family: Arial, sans-serif;">
     <div
       style="background: #1e1e1e; width: 90%; height: 90%; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
       <div

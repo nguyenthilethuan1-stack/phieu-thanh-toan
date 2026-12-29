@@ -719,16 +719,45 @@
       const method = editingAdvanceRequestId ? "PUT" : "POST";
 
       const authToken = sessionStorage.getItem("authToken") || "";
-      const res = await fetch(url, {
-        method,
-        headers: Object.assign(
-          { "Content-Type": "application/json" },
-          authToken ? { Authorization: "Bearer " + authToken } : {}
-        ),
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      const fmtDateVi = (d) => {
+        if (!d) return "—";
+        const dt = new Date(d);
+        return isNaN(dt.getTime()) ? String(d) : dt.toLocaleDateString("vi-VN");
+      };
+      const sendAdvancePayload = async (bodyObj) => {
+        const resp = await fetch(url, {
+          method,
+          headers: Object.assign(
+            { "Content-Type": "application/json" },
+            authToken ? { Authorization: "Bearer " + authToken } : {}
+          ),
+          body: JSON.stringify(bodyObj)
+        });
+        return { res: resp, data: await resp.json().catch(() => ({})) };
+      };
+
+      let { res, data } = await sendAdvancePayload(payload);
       const messageDiv = document.getElementById("message");
+
+      if (res.status === 409 && data.duplicateType === "SOFT_WARNING" && data.canForceSave) {
+        const lines = (Array.isArray(data.warnings) ? data.warnings : []).map((w, idx) =>
+          `${idx + 1}. Mã phiếu: ${w.requestCode} | Ngày lập: ${fmtDateVi(w.submittedAt)} | Người tạo: ${w.createdBy || "—"} | Số tiền: ${Number(w.amount || 0).toLocaleString("vi-VN")} VNĐ\n   (${w.reason})`
+        );
+        const confirmMsg =
+          "⚠️ CẢNH BÁO NGHI NGỜ TRÙNG DỮ LIỆU (30 ngày gần nhất):\n\n" +
+          lines.join("\n") +
+          "\n\n• Bấm [OK] để VẪN TIẾP TỤC LƯU phiếu này.\n• Bấm [Cancel] để HỦY và kiểm tra lại.";
+        if (confirm(confirmMsg)) {
+          ({ res, data } = await sendAdvancePayload(Object.assign({}, payload, { forceSave: true })));
+        } else {
+          if (messageDiv) {
+            messageDiv.className = "error";
+            messageDiv.innerText = "⚠️ Đã hủy lưu để kiểm tra lại phiếu nghi ngờ trùng.";
+            messageDiv.style.display = "block";
+          }
+          return;
+        }
+      }
 
       if (res.ok) {
         if (messageDiv) {
@@ -754,6 +783,23 @@
             messageDiv.style.display = "none";
           }, 3000);
         }
+      } else if (res.status === 409 && data.duplicateType === "HARD_INVOICE") {
+        const dups = Array.isArray(data.duplicates) ? data.duplicates : [];
+        const detailLines = dups.map((d, idx) =>
+          `${idx + 1}. Số HĐ trùng: ${d.invoiceNo} | Mã phiếu cũ: ${d.requestCode} | Ngày lập: ${fmtDateVi(d.submittedAt)} | Người tạo: ${d.createdBy || "—"} | Số tiền: ${Number(d.amount || 0).toLocaleString("vi-VN")} VNĐ`
+        );
+        const fullAlert = "🚫 CHẶN LƯU — PHÁT HIỆN TRÙNG SỐ HÓA ĐƠN:\n\n" + (detailLines.length ? detailLines.join("\n") : (data.error || ""));
+        if (messageDiv) {
+          const esc = window.escapeHtml || ((s) => String(s ?? ""));
+          messageDiv.className = "error";
+          messageDiv.innerHTML = "<b>🚫 " + esc(data.error || "Phát hiện trùng Số hóa đơn!") + "</b>" +
+            (dups.length ? '<ul style="margin:6px 0 0 18px; padding:0; text-align:left;">' + dups.map((d) =>
+              `<li>Số HĐ: <b>${esc(d.invoiceNo)}</b> — Mã phiếu: <b>${esc(d.requestCode)}</b> — Ngày lập: ${esc(fmtDateVi(d.submittedAt))} — Người tạo: ${esc(d.createdBy || "—")} — Số tiền: <b>${Number(d.amount || 0).toLocaleString("vi-VN")} VNĐ</b></li>`
+            ).join("") + "</ul>" : "");
+          messageDiv.style.display = "block";
+          messageDiv.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        alert(fullAlert);
       } else {
         alert("Lỗi: " + (data.error || "Không thể gửi phiếu tạm ứng!"));
       }

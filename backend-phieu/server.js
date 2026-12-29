@@ -1164,12 +1164,177 @@ app.put('/api/users/:username/change-password', requireAuth, async (req, res) =>
   }
 });
 
+function normalizeInvoiceNo(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ').toUpperCase();
+}
+
+function isIgnorableInvoiceNo(norm) {
+  if (!norm) return true;
+  if (/^[-–—_.\/\\]+$/.test(norm)) return true;
+  if (/^(KHONG|KHÔNG|KO|K CO|K CÓ|N\/A|NONE|NULL)$/.test(norm)) return true;
+  // Bỏ qua mã mục tự sinh của biểu mẫu Giấy đề nghị thanh toán tạm ứng (I.1, I.2, II.1, III.1, TU-1...)
+  if (/^(I\.1|I\.2|II\.\d+|III\.1|III\.2|TU-\d+)$/i.test(norm)) return true;
+  return false;
+}
+
+function normalizeCompareText(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+async function checkDuplicateRequest({ payload, excludeId = null, forceSave = false }) {
+  const details = Array.isArray(payload.details) ? payload.details : [];
+  const incomingDocs = [];
+  const seenInCurrent = new Map();
+
+  // 1a. Kiểm tra trùng Số hóa đơn giữa các dòng trong CÙNG 1 phiếu (chặn cứng)
+  for (let i = 0; i < details.length; i++) {
+    const rawDoc = String(details[i]?.docNo || '').trim();
+    const normDoc = normalizeInvoiceNo(rawDoc);
+    if (isIgnorableInvoiceNo(normDoc)) continue;
+    if (seenInCurrent.has(normDoc)) {
+      const firstIdx = seenInCurrent.get(normDoc);
+      return {
+        status: 409,
+        body: {
+          error: `Số hóa đơn/chứng từ "${rawDoc}" bị nhập trùng ở dòng ${firstIdx + 1} và dòng ${i + 1} trong cùng phiếu!`,
+          duplicateType: 'HARD_INVOICE',
+          duplicates: [{
+            invoiceNo: rawDoc,
+            requestCode: `Trong cùng phiếu (dòng ${firstIdx + 1} & dòng ${i + 1})`,
+            submittedAt: new Date(),
+            createdBy: payload.createdBy || '',
+            amount: Number(details[i]?.amount || 0)
+          }]
+        }
+      };
+    }
+    seenInCurrent.set(normDoc, i);
+    incomingDocs.push({ raw: rawDoc, norm: normDoc });
+  }
+
+  // Truy vấn các phiếu đang hiệu lực (bỏ qua chính phiếu đang sửa, bỏ qua Thùng rác và phiếu đã Từ chối)
+  const baseFilter = {
+    isDeleted: { $ne: true },
+    status: { $not: /từ chối/i }
+  };
+  if (excludeId) {
+    baseFilter._id = { $ne: excludeId };
+  }
+
+  // 1b. Kiểm tra trùng Số hóa đơn giữa các phiếu (chặn cứng)
+  if (incomingDocs.length > 0) {
+    const existingDocs = await PaymentRequest.find(baseFilter)
+      .select('requestCode title generalTitle amount supplierName createdBy submittedAt details.docNo details.amount')
+      .lean();
+
+    const hardMatches = [];
+    const matchedKeys = new Set();
+    for (const ex of existingDocs) {
+      const exDetails = Array.isArray(ex.details) ? ex.details : [];
+      for (const d of exDetails) {
+        const exNorm = normalizeInvoiceNo(d?.docNo);
+        if (isIgnorableInvoiceNo(exNorm)) continue;
+        const hit = incomingDocs.find((inc) => inc.norm === exNorm);
+        if (hit) {
+          const uniq = `${ex._id}_${exNorm}`;
+          if (!matchedKeys.has(uniq)) {
+            matchedKeys.add(uniq);
+            hardMatches.push({
+              invoiceNo: hit.raw,
+              requestCode: ex.requestCode || String(ex._id),
+              submittedAt: ex.submittedAt || null,
+              createdBy: ex.createdBy || '',
+              amount: Number(ex.amount || 0)
+            });
+          }
+        }
+      }
+    }
+
+    if (hardMatches.length > 0) {
+      const first = hardMatches[0];
+      return {
+        status: 409,
+        body: {
+          error: `Trùng Số hóa đơn "${first.invoiceNo}" với phiếu ${first.requestCode}! Không thể lưu phiếu.`,
+          duplicateType: 'HARD_INVOICE',
+          duplicates: hardMatches
+        }
+      };
+    }
+  }
+
+  // 2. Cảnh báo mềm: trùng (Số tiền + Nhà cung cấp) hoặc (Số tiền + Nội dung) trong 30 ngày gần nhất
+  const incomingAmount = Number(payload.amount || 0);
+  if (!forceSave && incomingAmount > 0) {
+    const incomingSupplier = normalizeCompareText(payload.supplierName);
+    const incomingContent = normalizeCompareText(payload.generalTitle || payload.title);
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const recentDocs = await PaymentRequest.find({
+      ...baseFilter,
+      amount: incomingAmount,
+      submittedAt: { $gte: thirtyDaysAgo }
+    })
+      .select('requestCode title generalTitle amount supplierName createdBy submittedAt')
+      .sort({ submittedAt: -1 })
+      .limit(20)
+      .lean();
+
+    const warnings = [];
+    for (const ex of recentDocs) {
+      const exSupplier = normalizeCompareText(ex.supplierName);
+      const exContent = normalizeCompareText(ex.generalTitle || ex.title);
+      const sameSupplier = Boolean(incomingSupplier && exSupplier && incomingSupplier === exSupplier);
+      const sameContent = Boolean(incomingContent && exContent && incomingContent === exContent);
+      if (sameSupplier || sameContent) {
+        const reasons = [];
+        if (sameSupplier) reasons.push('Số tiền + Nhà cung cấp/Người thụ hưởng');
+        if (sameContent) reasons.push('Số tiền + Nội dung');
+        warnings.push({
+          reason: 'Trùng ' + reasons.join(' & '),
+          requestCode: ex.requestCode || String(ex._id),
+          submittedAt: ex.submittedAt || null,
+          createdBy: ex.createdBy || '',
+          amount: Number(ex.amount || 0),
+          supplierName: ex.supplierName || '',
+          title: ex.generalTitle || ex.title || ''
+        });
+      }
+    }
+
+    if (warnings.length > 0) {
+      return {
+        status: 409,
+        body: {
+          error: 'Phát hiện phiếu nghi ngờ trùng dữ liệu trong 30 ngày gần nhất!',
+          duplicateType: 'SOFT_WARNING',
+          canForceSave: true,
+          warnings
+        }
+      };
+    }
+  }
+
+  return null;
+}
+
 app.post('/api/requests', requireAuth, async (req, res) => {
   try {
     const {
       title, generalTitle, amount, costType, department, supplierName, bankAccount,
-      description, details, attachments, driveAttachments, createdBy, requestCode: preferredCode
+      description, details, attachments, driveAttachments, createdBy, requestCode: preferredCode,
+      forceSave
     } = req.body;
+
+    const dupResult = await checkDuplicateRequest({
+      payload: { title, generalTitle, amount, supplierName, details, createdBy },
+      excludeId: null,
+      forceSave: Boolean(forceSave)
+    });
+    if (dupResult) {
+      return res.status(dupResult.status).json(dupResult.body);
+    }
 
     let requestCode = await resolveRequestCode(department, preferredCode);
     let savedRequest = null;
@@ -1272,6 +1437,21 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
     const editReason = String(req.body.editReason || '').trim();
     if (!editReason) {
       return res.status(400).json({ error: 'Vui lòng nhập lý do sửa phiếu!' });
+    }
+    const dupResult = await checkDuplicateRequest({
+      payload: {
+        title,
+        generalTitle,
+        amount,
+        supplierName,
+        details,
+        createdBy: existingRequest.createdBy || req.user.fullName || ''
+      },
+      excludeId: existingRequest._id,
+      forceSave: Boolean(req.body.forceSave)
+    });
+    if (dupResult) {
+      return res.status(dupResult.status).json(dupResult.body);
     }
     const existingDriveMeta = buildExistingDriveMetaMap(existingRequest);
     const cleanedDetails = Array.isArray(details)
