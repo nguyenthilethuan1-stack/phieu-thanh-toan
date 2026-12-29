@@ -4859,16 +4859,118 @@
 
       window.exportPaymentBatch = async function (id, code) {
         try {
-          const res = await fetch(API_BASE_URL + '/api/payment-batches/' + id + '/export', { headers: authHeaders() });
-          if (!res.ok) throw new Error('Không xuất được file!');
-          const blob = await res.blob();
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = code + '.csv';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(a.href);
+          let batch = (Array.isArray(cachedBatches) ? cachedBatches : []).find((b) => String(b._id) === String(id));
+          if (!batch) {
+            const list = await api('/api/payment-batches');
+            cachedBatches = Array.isArray(list) ? list : [];
+            batch = cachedBatches.find((b) => String(b._id) === String(id));
+          }
+          if (!batch) throw new Error('Không tìm thấy dữ liệu đợt trình thanh toán!');
+
+          if (typeof XLSX === 'undefined') {
+            // Fallback về CSV nếu thư viện XLSX chưa tải được
+            const res = await fetch(API_BASE_URL + '/api/payment-batches/' + id + '/export', { headers: authHeaders() });
+            if (!res.ok) throw new Error('Không xuất được file!');
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = (code || batch.code || 'DotTrinhTT') + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(a.href);
+            return;
+          }
+
+          const itemsArr = Array.isArray(batch.items) ? batch.items : [];
+          const createdDate = batch.createdAt ? new Date(batch.createdAt).toLocaleDateString('vi-VN') : new Date().toLocaleDateString('vi-VN');
+          const creatorName = (batch.createdBy && batch.createdBy.fullName) || '';
+          const metaLine = [
+            batch.title ? ('Nội dung đợt: ' + batch.title) : '',
+            'Trạng thái: ' + (batch.status || ''),
+            creatorName ? ('Người lập: ' + creatorName) : '',
+            'Ngày lập: ' + createdDate
+          ].filter(Boolean).join('   |   ');
+
+          const aoa = [
+            ['CÔNG TY CỔ PHẦN ĐẦU TƯ BVN QUẢNG BÌNH'],
+            ['BẢNG KÊ ĐỢT TRÌNH THANH TOÁN - ' + (batch.code || code || '')],
+            [metaLine],
+            [],
+            ['STT', 'Mã phiếu', 'Nội dung thanh toán', 'Người đề nghị', 'Đơn vị thụ hưởng', 'Tổng tiền (VNĐ)', 'Thanh toán đợt này (VNĐ)', 'Còn để lại (VNĐ)', 'Ghi chú']
+          ];
+
+          const firstDataRow = 6; // 1-indexed trong Excel
+          let sumTotal = 0, sumPay = 0, sumRemain = 0;
+          itemsArr.forEach((it, idx) => {
+            const total = Number(it.total || 0);
+            const payAmount = Number(it.payAmount || 0);
+            const remain = Number(it.remain || 0);
+            sumTotal += total;
+            sumPay += payAmount;
+            sumRemain += remain;
+            aoa.push([
+              idx + 1,
+              it.requestCode || '',
+              it.content || '',
+              it.requester || '',
+              it.beneficiary || '',
+              total,
+              payAmount,
+              remain,
+              it.note || ''
+            ]);
+          });
+
+          const lastDataRow = firstDataRow + itemsArr.length - 1;
+          const totalRowIdx = lastDataRow + 1;
+          aoa.push(['', '', '', '', 'CỘNG TỔNG', sumTotal, sumPay, sumRemain, '']);
+          aoa.push([]);
+          aoa.push(['', 'Người lập biểu', '', 'Kế toán trưởng', '', '', 'Giám đốc', '', '']);
+
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+          // Gắn công thức SUM và định dạng số #,##0 cho các cột tiền (F, G, H)
+          const moneyCols = ['F', 'G', 'H'];
+          for (let r = firstDataRow; r <= lastDataRow; r++) {
+            moneyCols.forEach((col) => {
+              const cell = ws[col + r];
+              if (cell) { cell.t = 'n'; cell.z = '#,##0'; }
+            });
+          }
+          if (itemsArr.length > 0) {
+            ws['F' + totalRowIdx] = { t: 'n', f: `SUM(F${firstDataRow}:F${lastDataRow})`, v: sumTotal, z: '#,##0' };
+            ws['G' + totalRowIdx] = { t: 'n', f: `SUM(G${firstDataRow}:G${lastDataRow})`, v: sumPay, z: '#,##0' };
+            ws['H' + totalRowIdx] = { t: 'n', f: `SUM(H${firstDataRow}:H${lastDataRow})`, v: sumRemain, z: '#,##0' };
+          } else {
+            moneyCols.forEach((col) => {
+              const cell = ws[col + totalRowIdx];
+              if (cell) { cell.t = 'n'; cell.z = '#,##0'; }
+            });
+          }
+
+          ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 8 } }
+          ];
+          ws['!cols'] = [
+            { wch: 6 },   // STT
+            { wch: 16 },  // Mã phiếu
+            { wch: 46 },  // Nội dung thanh toán
+            { wch: 22 },  // Người đề nghị
+            { wch: 36 },  // Đơn vị thụ hưởng
+            { wch: 18 },  // Tổng tiền
+            { wch: 22 },  // Thanh toán đợt này
+            { wch: 18 },  // Còn để lại
+            { wch: 20 }   // Ghi chú
+          ];
+
+          const wb = XLSX.utils.book_new();
+          const safeSheetName = String(batch.code || code || 'DotTrinhTT').replace(/[\\/?*[\]:]/g, '_').slice(0, 31);
+          XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+          const safeFileName = String(batch.code || code || 'DotTrinhTT').replace(/[\\/:*?"<>|]/g, '_');
+          XLSX.writeFile(wb, `${safeFileName}.xlsx`);
         } catch (e) { alert('❌ ' + e.message); }
       };
 
