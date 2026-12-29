@@ -647,6 +647,55 @@ function stripBase64FromDetailsForMongo(details) {
     };
   });
 }
+
+// Giữ lại fileId/viewUrl đã đồng bộ trong MongoDB khi client gửi bản cũ chưa kịp refresh
+function buildExistingDriveMetaMap(existingDoc) {
+  const map = new Map();
+  const collect = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const att of list) {
+      if (!att || typeof att !== 'object') continue;
+      const key = String(att.name || att.fileName || att.originalName || '').trim().toLowerCase();
+      if (!key) continue;
+      const fileId = String(att.fileId || '').trim();
+      const viewUrl = String(att.viewUrl || '').trim();
+      if (fileId || viewUrl) {
+        map.set(key, { fileId, viewUrl });
+      }
+    }
+  };
+  if (Array.isArray(existingDoc?.editHistory)) {
+    for (const h of existingDoc.editHistory) {
+      collect(h?.before?.attachments);
+      if (Array.isArray(h?.before?.details)) {
+        for (const d of h.before.details) collect(d?.attachments);
+      }
+    }
+  }
+  collect(existingDoc?.attachments);
+  if (Array.isArray(existingDoc?.details)) {
+    for (const d of existingDoc.details) collect(d?.attachments);
+  }
+  return map;
+}
+
+function mergePreservedDriveMeta(attList, rawAttList, metaMap) {
+  if (!Array.isArray(attList)) return [];
+  return attList.map((att, idx) => {
+    if (!att || typeof att !== 'object') return att;
+    const raw = Array.isArray(rawAttList) ? rawAttList[idx] : null;
+    const hasNewUpload = Boolean(raw && (raw.dataUrl || raw.data || raw.base64));
+    if (hasNewUpload || att.fileId || att.viewUrl) return att;
+    const key = String(att.name || att.fileName || att.originalName || '').trim().toLowerCase();
+    const prev = key ? metaMap.get(key) : null;
+    if (!prev) return att;
+    return {
+      ...att,
+      fileId: prev.fileId || '',
+      viewUrl: prev.viewUrl || ''
+    };
+  });
+}
 // --- THÔNG BÁO ---
 const notificationSchema = new mongoose.Schema({
   recipientUsername: { type: String, default: '' }, // rỗng => gửi theo role (phiếu cũ chưa có approvalTrail)
@@ -1223,9 +1272,22 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
     if (!editReason) {
       return res.status(400).json({ error: 'Vui lòng nhập lý do sửa phiếu!' });
     }
+    const existingDriveMeta = buildExistingDriveMetaMap(existingRequest);
     const cleanedDetails = Array.isArray(details)
-      ? stripBase64FromDetailsForMongo(details)
+      ? stripBase64FromDetailsForMongo(details).map((row, rIdx) => ({
+        ...row,
+        attachments: mergePreservedDriveMeta(
+          row.attachments,
+          Array.isArray(details[rIdx]?.attachments) ? details[rIdx].attachments : [],
+          existingDriveMeta
+        )
+      }))
       : details;
+    const cleanedAttachments = mergePreservedDriveMeta(
+      sanitizeAttachmentsForMongo(attachments || []),
+      Array.isArray(attachments) ? attachments : [],
+      existingDriveMeta
+    );
 
     // So sánh tổng tiền và từng dòng số tiền (ép kiểu Number chuẩn)
     const oldTotalAmount = Number(existingRequest.amount || 0);
@@ -1283,7 +1345,7 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
       amount: newTotalAmount,
       costType, department, supplierName, bankAccount, description,
       details: cleanedDetails,
-      attachments: sanitizeAttachmentsForMongo(attachments || [])
+      attachments: cleanedAttachments
     };
 
     if (shouldResetApproval) {
@@ -1322,19 +1384,33 @@ app.put('/api/requests/:id', requireAuthOrLegacy, async (req, res) => {
       });
     }
     const filesToSync = [];
+    const seenSyncKeys = new Set();
+    const pushUniqueSyncFile = (item, fallbackRowIdx = -1) => {
+      if (!item || typeof item !== 'object') return;
+      const rawData = item.dataUrl || item.data || item.base64 || '';
+      if (!rawData || typeof rawData !== 'string') return;
+      const fname = String(item.originalName || item.fileName || item.name || '').trim().toLowerCase();
+      const rowIdx = Number.isInteger(Number(item.rowIndex)) && Number(item.rowIndex) >= 0
+        ? Number(item.rowIndex)
+        : fallbackRowIdx;
+      const dedupKey = `${rowIdx}::${fname}::${rawData.length}`;
+      if (seenSyncKeys.has(dedupKey)) return;
+      seenSyncKeys.add(dedupKey);
+      filesToSync.push(rowIdx >= 0 && item.rowIndex === undefined ? { ...item, rowIndex: rowIdx } : item);
+    };
     if (Array.isArray(req.body?.driveAttachments)) {
-      filesToSync.push(...req.body.driveAttachments);
+      for (const att of req.body.driveAttachments) {
+        pushUniqueSyncFile(att);
+      }
     }
     if (Array.isArray(req.body?.details)) {
-      for (const row of req.body.details) {
+      req.body.details.forEach((row, rIdx) => {
         if (Array.isArray(row?.attachments)) {
           for (const att of row.attachments) {
-            if (att && (att.dataUrl || att.data || att.base64)) {
-              filesToSync.push(att);
-            }
+            pushUniqueSyncFile(att, rIdx);
           }
         }
-      }
+      });
     }
     if (filesToSync.length > 0 && updatedRequest) {
       const requestForSync = {
