@@ -2300,21 +2300,112 @@ async function allocateBatchCode() {
   return `${prefix}${String(max + 1).padStart(2, '0')}`;
 }
 
-// Phiếu đủ điều kiện đưa vào đợt trình (bao gồm cả phiếu đang Chờ duyệt, chỉ loại trừ phiếu đã Từ chối / đã thanh toán / đã thuộc đợt khác)
+const NOT_PAID_OR_ORDER_FILTER = {
+  isPaid: { $ne: true },
+  paidStatus: { $ne: 'Đã thanh toán' },
+  paymentStatus: { $ne: 'paid' },
+  isPaymentOrderCreated: { $ne: true },
+  paymentOrderCreated: { $ne: true }
+};
+
+function getVoucherBlockReasonForBatch(doc) {
+  if (!doc) return '';
+  const isPaid = Boolean(doc.isPaid || doc.paidStatus === 'Đã thanh toán' || String(doc.paymentStatus || '').toLowerCase() === 'paid');
+  if (isPaid) return 'Đã thanh toán';
+  const isOrder = Boolean(doc.isPaymentOrderCreated || doc.paymentOrderCreated);
+  if (isOrder) return 'Đã lập lệnh';
+  return '';
+}
+
+function formatVoucherProgressLabel(doc) {
+  if (!doc) return 'Không rõ';
+  const s = String(doc.status || '').trim();
+  const isPaid = Boolean(doc.isPaid || doc.paidStatus === 'Đã thanh toán' || String(doc.paymentStatus || '').toLowerCase() === 'paid');
+  const isOrder = Boolean(doc.isPaymentOrderCreated || doc.paymentOrderCreated);
+
+  if (/từ chối/i.test(s)) {
+    return '❌ ' + s;
+  }
+  if (isPaid) {
+    const isFinished = /(hoàn tất|hoàn thành|đã duyệt|đã thanh toán|chờ thanh toán)/i.test(s) && !/chờ.*duyệt/i.test(s);
+    return isFinished ? '✅ Đã thanh toán' : '✅ Đã thanh toán (chờ hoàn tất duyệt)';
+  }
+
+  let label = '';
+  if (/(hoàn tất|hoàn thành|chờ thanh toán)/i.test(s) || (/đã duyệt/i.test(s) && !/chờ/i.test(s))) {
+    label = 'Đã duyệt xong (chờ thanh toán)';
+  } else if (/1\.\s*chờ\s*trưởng/i.test(s)) {
+    label = 'Chờ TBP duyệt';
+  } else if (/2\.\s*chờ\s*kt\s*thanh\s*toán/i.test(s)) {
+    label = 'TBP đã duyệt, chờ KT thanh toán duyệt';
+  } else if (/3\.\s*chờ\s*kế\s*toán\s*trưởng/i.test(s)) {
+    label = 'KT thanh toán đã duyệt, chờ KTT duyệt';
+  } else if (/chờ\s*(pgđ|phó\s*giám\s*đốc)/i.test(s)) {
+    label = 'KTT đã duyệt, chờ PGĐ SX duyệt';
+  } else if (/chờ\s*giám\s*đốc/i.test(s)) {
+    label = doc.pgdApprovedAt
+      ? 'PGĐ SX đã duyệt, chờ Giám đốc duyệt'
+      : 'KTT đã duyệt, chờ Giám đốc duyệt';
+  } else {
+    label = s || 'Chờ duyệt';
+  }
+
+  if (isOrder) {
+    label += ' · 🏦 Đã lập lệnh';
+  }
+  return label;
+}
+
+async function enrichBatchesWithLiveStatus(batches) {
+  const arr = Array.isArray(batches) ? batches : [];
+  const idSet = new Set();
+  arr.forEach((b) => {
+    (Array.isArray(b.items) ? b.items : []).forEach((it) => {
+      const rid = String(it.requestId || '');
+      if (mongoose.Types.ObjectId.isValid(rid)) idSet.add(rid);
+    });
+  });
+  if (idSet.size === 0) return arr;
+
+  const docs = await PaymentRequest.find({ _id: { $in: [...idSet] } })
+    .select('status isPaid paidStatus paidDate isPaymentOrderCreated paymentOrderDate pgdApprovedAt')
+    .lean();
+  const byId = new Map(docs.map((d) => [String(d._id), d]));
+
+  return arr.map((b) => ({
+    ...b,
+    items: (Array.isArray(b.items) ? b.items : []).map((it) => {
+      const doc = byId.get(String(it.requestId || ''));
+      return {
+        ...it,
+        liveStatus: doc ? (doc.status || '') : '',
+        isPaid: doc ? Boolean(doc.isPaid || doc.paidStatus === 'Đã thanh toán') : false,
+        isPaymentOrderCreated: doc ? Boolean(doc.isPaymentOrderCreated) : false,
+        voucherStatusLabel: doc ? formatVoucherProgressLabel(doc) : 'Không tìm thấy phiếu'
+      };
+    })
+  }));
+}
+
+// Phiếu đủ điều kiện đưa vào đợt trình (bao gồm cả phiếu đang Chờ duyệt, loại trừ tuyệt đối phiếu đã Từ chối / Đã thanh toán / Đã lập lệnh / đã thuộc đợt khác)
 app.get('/api/payment-batches/eligible', requireAuth, requireBatchRole(BATCH_VIEW_ROLES), async (req, res) => {
   try {
     const list = await PaymentRequest.find({
       isDeleted: { $ne: true },
       status: { $not: /từ chối/i },
-      paidStatus: { $ne: 'Đã thanh toán' },
+      ...NOT_PAID_OR_ORDER_FILTER,
       ...NO_BATCH_FILTER
     }).sort({ submittedAt: -1 }).lean();
     const items = list
+      .filter((r) => !getVoucherBlockReasonForBatch(r))
       .map((r) => ({
         _id: r._id,
         requestCode: r.requestCode,
         title: r.generalTitle || r.title,
         status: r.status || '',
+        voucherStatusLabel: formatVoucherProgressLabel(r),
+        isPaid: Boolean(r.isPaid || r.paidStatus === 'Đã thanh toán'),
+        isPaymentOrderCreated: Boolean(r.isPaymentOrderCreated || r.paymentOrderCreated),
         createdBy: r.createdBy,
         supplierName: r.supplierName,
         department: r.department,
@@ -2331,7 +2422,8 @@ app.get('/api/payment-batches/eligible', requireAuth, requireBatchRole(BATCH_VIE
 
 app.get('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES), async (req, res) => {
   try {
-    res.json(await PaymentBatch.find({}).sort({ createdAt: -1 }).lean());
+    const batches = await PaymentBatch.find({}).sort({ createdAt: -1 }).lean();
+    res.json(await enrichBatchesWithLiveStatus(batches));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2352,6 +2444,22 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
       seen.add(String(it.requestId));
     }
 
+    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh hoặc Đã thanh toán
+    const preCheckDocs = await PaymentRequest.find({ _id: { $in: [...seen] } })
+      .select('requestCode isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
+      .lean();
+    const blockedList = [];
+    for (const d of preCheckDocs) {
+      const reason = getVoucherBlockReasonForBatch(d);
+      if (reason) blockedList.push(`${d.requestCode || String(d._id)} (${reason})`);
+    }
+    if (blockedList.length > 0) {
+      return res.status(400).json({
+        error: `Không thể đưa phiếu Đã lập lệnh hoặc Đã thanh toán vào đợt trình thanh toán: ${blockedList.join(', ')}`,
+        blockedVouchers: blockedList
+      });
+    }
+
     let code = await allocateBatchCode();
     const items = [];
     for (const it of rawItems) {
@@ -2360,14 +2468,14 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
           _id: it.requestId,
           isDeleted: { $ne: true },
           status: { $not: /từ chối/i },
-          paidStatus: { $ne: 'Đã thanh toán' },
+          ...NOT_PAID_OR_ORDER_FILTER,
           ...NO_BATCH_FILTER
         },
         { $set: { paymentBatchId: code } },
         { new: true }
       );
       if (!doc) {
-        throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
+        throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã lập lệnh, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
       }
       claimed.push(doc._id);
       const total = Number(doc.amount || 0);
@@ -2449,6 +2557,22 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
       seen.add(String(it.requestId));
     }
 
+    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh hoặc Đã thanh toán
+    const preCheckDocs = await PaymentRequest.find({ _id: { $in: [...seen] } })
+      .select('requestCode isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
+      .lean();
+    const blockedList = [];
+    for (const d of preCheckDocs) {
+      const reason = getVoucherBlockReasonForBatch(d);
+      if (reason) blockedList.push(`${d.requestCode || String(d._id)} (${reason})`);
+    }
+    if (blockedList.length > 0) {
+      return res.status(400).json({
+        error: `Không thể đưa phiếu Đã lập lệnh hoặc Đã thanh toán vào đợt trình thanh toán: ${blockedList.join(', ')}`,
+        blockedVouchers: blockedList
+      });
+    }
+
     const oldIds = new Set(batch.items.map((i) => String(i.requestId)));
     const newItems = [];
 
@@ -2462,7 +2586,7 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
           _id: reqId,
           isDeleted: { $ne: true },
           status: { $not: /từ chối/i },
-          paidStatus: { $ne: 'Đã thanh toán' }
+          ...NOT_PAID_OR_ORDER_FILTER
         });
         if (doc && doc.paymentBatchId !== batch.code) {
           doc.paymentBatchId = batch.code;
@@ -2474,7 +2598,7 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
             _id: reqId,
             isDeleted: { $ne: true },
             status: { $not: /từ chối/i },
-            paidStatus: { $ne: 'Đã thanh toán' },
+            ...NOT_PAID_OR_ORDER_FILTER,
             ...NO_BATCH_FILTER
           },
           { $set: { paymentBatchId: batch.code } },
@@ -2484,7 +2608,7 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
       }
 
       if (!doc) {
-        throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
+        throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã lập lệnh, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
       }
 
       const total = Number(doc.amount || 0);
@@ -2666,19 +2790,20 @@ app.delete('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_
 // Xuất danh sách theo mẫu "Thống kê các khoản thanh toán" (CSV mở được bằng Excel)
 app.get('/api/payment-batches/:id/export', requireAuth, requireBatchRole(BATCH_VIEW_ROLES), async (req, res) => {
   try {
-    const batch = await PaymentBatch.findById(req.params.id).lean();
-    if (!batch) return res.status(404).json({ error: 'Không tìm thấy đợt trình!' });
+    const rawBatch = await PaymentBatch.findById(req.params.id).lean();
+    if (!rawBatch) return res.status(404).json({ error: 'Không tìm thấy đợt trình!' });
+    const [batch] = await enrichBatchesWithLiveStatus([rawBatch]);
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       ['THỐNG KÊ CÁC KHOẢN THANH TOÁN'].map(esc).join(','),
       [`Đợt ${batch.code}${batch.title ? ' - ' + batch.title : ''} (ĐVT: Đồng)`].map(esc).join(','),
-      ['STT', 'NỘI DUNG THANH TOÁN', 'NGƯỜI ĐỀ NGHỊ', 'ĐƠN VỊ THỤ HƯỞNG', 'TỔNG', 'THANH TOÁN ĐỢT NÀY', 'ĐỂ LẠI', 'GHI CHÚ'].map(esc).join(',')
+      ['STT', 'MÃ PHIẾU', 'NỘI DUNG THANH TOÁN', 'TRẠNG THÁI PHIẾU', 'NGƯỜI ĐỀ NGHỊ', 'ĐƠN VỊ THỤ HƯỞNG', 'TỔNG', 'THANH TOÁN ĐỢT NÀY', 'ĐỂ LẠI', 'GHI CHÚ'].map(esc).join(',')
     ];
     batch.items.forEach((it, i) => {
-      lines.push([i + 1, it.content, it.requester, it.beneficiary, it.total, it.payAmount, it.remain, it.note].map(esc).join(','));
+      lines.push([i + 1, it.requestCode || '', it.content, it.voucherStatusLabel || '', it.requester, it.beneficiary, it.total, it.payAmount, it.remain, it.note].map(esc).join(','));
     });
     const sum = (k) => batch.items.reduce((s, it) => s + Number(it[k] || 0), 0);
-    lines.push(['', 'CỘNG', '', '', sum('total'), sum('payAmount'), sum('remain'), ''].map(esc).join(','));
+    lines.push(['', '', 'CỘNG', '', '', '', sum('total'), sum('payAmount'), sum('remain'), ''].map(esc).join(','));
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${batch.code}.csv"`);
     res.send('\uFEFF' + lines.join('\r\n'));
