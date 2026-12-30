@@ -4526,6 +4526,32 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
 
+      function getAdvanceSettlementBatchInfo(r) {
+        if (!r) return { isAdv: false, payable: 0, blockReason: '' };
+        const details = Array.isArray(r.details) ? r.details : [];
+        if (details.length === 0) {
+          // Dữ liệu trả về từ /api/payment-batches/eligible đã được backend lọc và tính sẵn số tiền chi bổ sung
+          return { isAdv: Boolean(r.isAdvanceSettlement), payable: Math.max(0, Number(r.amount || 0)), blockReason: '' };
+        }
+        const isAdv = details.some((d) => /^(I\.1|I\.2|III\.1|III\.2)$/i.test(String(d?.docNo || '').trim())) ||
+          /^thanh toán tạm ứng/i.test(String(r.title || '').trim());
+        if (!isAdv) return { isAdv: false, payable: Math.max(0, Number(r.amount || 0)), blockReason: '' };
+        const rowRefund = details.find((d) => String(d?.docNo || '').trim().toUpperCase() === 'III.1');
+        const rowAddPay = details.find((d) => String(d?.docNo || '').trim().toUpperCase() === 'III.2');
+        const refundAmt = Math.max(0, Number(rowRefund?.amount || 0));
+        const addPayAmt = Math.max(0, Number(rowAddPay?.amount || 0));
+        if (addPayAmt <= 0) {
+          return {
+            isAdv: true,
+            payable: 0,
+            blockReason: refundAmt > 0
+              ? ('TTTU phải thu lại ' + fmt(refundAmt) + ' VNĐ, không chi thêm')
+              : 'TTTU không có số tiền chi bổ sung'
+          };
+        }
+        return { isAdv: true, payable: addPayAmt, blockReason: '' };
+      }
+
       function getBatchBlockReason(r) {
         if (!r) return '';
         if (r.isPaid || r.paidStatus === 'Đã thanh toán' || String(r.paymentStatus || '').toLowerCase() === 'paid') {
@@ -4534,6 +4560,8 @@
         if (r.isPaymentOrderCreated || r.paymentOrderCreated) {
           return 'Đã lập lệnh';
         }
+        const advInfo = getAdvanceSettlementBatchInfo(r);
+        if (advInfo.blockReason) return advInfo.blockReason;
         return '';
       }
 
@@ -4562,7 +4590,8 @@
             seen.add(rid);
             const liveReq = (Array.isArray(window.allRequests) ? window.allRequests : []).find((r) => String(r._id || r.id) === rid);
             const blockReason = getBatchBlockReason(liveReq || it);
-            const maxRem = liveReq ? Math.max(Number(it.payAmount || 0), Number(liveReq.amount || 0) - Number(liveReq.paidAmount || 0)) : Number(it.total || it.payAmount || 0);
+            const liveTotal = liveReq ? getAdvanceSettlementBatchInfo(liveReq).payable : Number(it.total || it.payAmount || 0);
+            const maxRem = liveReq ? Math.max(Number(it.payAmount || 0), Math.max(0, liveTotal - Number(liveReq.paidAmount || 0))) : Number(it.total || it.payAmount || 0);
             rows.push({
               requestId: rid,
               requestCode: it.requestCode || (liveReq && liveReq.requestCode) || '',

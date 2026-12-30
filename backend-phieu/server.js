@@ -2312,12 +2312,49 @@ const NOT_PAID_OR_ORDER_FILTER = {
   paymentOrderCreated: { $ne: true }
 };
 
+function isAdvanceSettlementDoc(doc) {
+  if (!doc) return false;
+  const details = Array.isArray(doc.details) ? doc.details : [];
+  if (details.some((d) => /^(I\.1|I\.2|III\.1|III\.2)$/i.test(String(d?.docNo || '').trim()))) {
+    return true;
+  }
+  return /^thanh toán tạm ứng/i.test(String(doc.title || '').trim());
+}
+
+// Với phiếu Thanh toán tạm ứng (TTTU): chỉ lấy số tiền chi bổ sung (dòng III.2). Nếu phải thu lại (III.1 > 0) hoặc chi bổ sung <= 0 thì KHÔNG lấy vào đợt trình thanh toán.
+function getBatchPayableInfo(doc) {
+  if (!doc) return { isAdvanceSettlement: false, payableTotal: 0, refundAmount: 0, blockReason: '' };
+  if (!isAdvanceSettlementDoc(doc)) {
+    return {
+      isAdvanceSettlement: false,
+      payableTotal: Math.max(0, Number(doc.amount || 0)),
+      refundAmount: 0,
+      blockReason: ''
+    };
+  }
+  const details = Array.isArray(doc.details) ? doc.details : [];
+  const rowRefund = details.find((d) => String(d?.docNo || '').trim().toUpperCase() === 'III.1');
+  const rowAddPay = details.find((d) => String(d?.docNo || '').trim().toUpperCase() === 'III.2');
+  const refundAmount = Math.max(0, Number(rowRefund?.amount || 0));
+  const addPayAmount = Math.max(0, Number(rowAddPay?.amount || 0));
+
+  if (addPayAmount <= 0) {
+    const reason = refundAmount > 0
+      ? `TTTU phải thu lại ${refundAmount.toLocaleString('vi-VN')} VNĐ, không chi thêm`
+      : 'TTTU không có số tiền chi bổ sung';
+    return { isAdvanceSettlement: true, payableTotal: 0, refundAmount, blockReason: reason };
+  }
+  return { isAdvanceSettlement: true, payableTotal: addPayAmount, refundAmount: 0, blockReason: '' };
+}
+
 function getVoucherBlockReasonForBatch(doc) {
   if (!doc) return '';
   const isPaid = Boolean(doc.isPaid || doc.paidStatus === 'Đã thanh toán' || String(doc.paymentStatus || '').toLowerCase() === 'paid');
   if (isPaid) return 'Đã thanh toán';
   const isOrder = Boolean(doc.isPaymentOrderCreated || doc.paymentOrderCreated);
   if (isOrder) return 'Đã lập lệnh';
+  const payInfo = getBatchPayableInfo(doc);
+  if (payInfo.blockReason) return payInfo.blockReason;
   return '';
 }
 
@@ -2372,23 +2409,48 @@ async function enrichBatchesWithLiveStatus(batches) {
   if (idSet.size === 0) return arr;
 
   const docs = await PaymentRequest.find({ _id: { $in: [...idSet] } })
-    .select('status isPaid paidStatus paidDate isPaymentOrderCreated paymentOrderDate pgdApprovedAt')
+    .select('title amount details status isPaid paidStatus paidDate isPaymentOrderCreated paymentOrderDate pgdApprovedAt')
     .lean();
   const byId = new Map(docs.map((d) => [String(d._id), d]));
 
-  return arr.map((b) => ({
-    ...b,
-    items: (Array.isArray(b.items) ? b.items : []).map((it) => {
+  return arr.map((b) => {
+    const isOpenBatch = b.status !== 'Đã chi' && b.status !== 'Đã hủy';
+    const enrichedItems = [];
+    for (const it of (Array.isArray(b.items) ? b.items : [])) {
       const doc = byId.get(String(it.requestId || ''));
-      return {
+      let total = Number(it.total || 0);
+      let payAmount = Number(it.payAmount || 0);
+      let remain = Number(it.remain || 0);
+      let approved = it.approved !== false;
+
+      if (doc && isOpenBatch && isAdvanceSettlementDoc(doc)) {
+        const payInfo = getBatchPayableInfo(doc);
+        if (payInfo.payableTotal <= 0) {
+          // Phiếu TTTU phải thu lại / không có chi bổ sung -> không lấy vào đợt chưa chi
+          continue;
+        }
+        if (total !== payInfo.payableTotal) {
+          const wasFull = payAmount >= total || remain === 0;
+          total = payInfo.payableTotal;
+          payAmount = approved ? (wasFull ? payInfo.payableTotal : Math.min(payAmount, payInfo.payableTotal)) : 0;
+          remain = Math.max(0, total - payAmount);
+        }
+      }
+
+      enrichedItems.push({
         ...it,
+        total,
+        payAmount,
+        remain,
+        approved,
         liveStatus: doc ? (doc.status || '') : '',
         isPaid: doc ? Boolean(doc.isPaid || doc.paidStatus === 'Đã thanh toán') : false,
         isPaymentOrderCreated: doc ? Boolean(doc.isPaymentOrderCreated) : false,
         voucherStatusLabel: doc ? formatVoucherProgressLabel(doc) : 'Không tìm thấy phiếu'
-      };
-    })
-  }));
+      });
+    }
+    return { ...b, items: enrichedItems };
+  });
 }
 
 // Tính tổng số tiền đang chờ chi trong các đợt chưa chi (trừ 1 đợt cụ thể nếu đang sửa)
@@ -2426,8 +2488,9 @@ app.get('/api/payment-batches/eligible', requireAuth, requireBatchRole(BATCH_VIE
       .filter((r) => !getVoucherBlockReasonForBatch(r))
       .map((r) => {
         const rid = String(r._id);
+        const payInfo = getBatchPayableInfo(r);
         const pendingInBatches = pendingPayMap.get(rid) || 0;
-        const remaining = Math.max(0, Number(r.amount || 0) - Number(r.paidAmount || 0) - pendingInBatches);
+        const remaining = Math.max(0, payInfo.payableTotal - Number(r.paidAmount || 0) - pendingInBatches);
         return {
           _id: r._id,
           requestCode: r.requestCode,
@@ -2436,10 +2499,11 @@ app.get('/api/payment-batches/eligible', requireAuth, requireBatchRole(BATCH_VIE
           voucherStatusLabel: formatVoucherProgressLabel(r),
           isPaid: Boolean(r.isPaid || r.paidStatus === 'Đã thanh toán'),
           isPaymentOrderCreated: Boolean(r.isPaymentOrderCreated || r.paymentOrderCreated),
+          isAdvanceSettlement: payInfo.isAdvanceSettlement,
           createdBy: r.createdBy,
           supplierName: r.supplierName,
           department: r.department,
-          amount: r.amount,
+          amount: payInfo.payableTotal,
           paidAmount: Number(r.paidAmount || 0) + pendingInBatches,
           remaining
         };
@@ -2475,9 +2539,9 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
       seen.add(String(it.requestId));
     }
 
-    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh hoặc Đã thanh toán
+    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh, Đã thanh toán hoặc TTTU phải thu lại / không chi bổ sung
     const preCheckDocs = await PaymentRequest.find({ _id: { $in: [...seen] } })
-      .select('requestCode isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
+      .select('requestCode title amount details isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
       .lean();
     const blockedList = [];
     for (const d of preCheckDocs) {
@@ -2486,7 +2550,7 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
     }
     if (blockedList.length > 0) {
       return res.status(400).json({
-        error: `Không thể đưa phiếu Đã lập lệnh hoặc Đã thanh toán vào đợt trình thanh toán: ${blockedList.join(', ')}`,
+        error: `Không thể đưa các phiếu sau vào đợt trình thanh toán: ${blockedList.join(', ')}`,
         blockedVouchers: blockedList
       });
     }
@@ -2510,7 +2574,7 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
         throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã lập lệnh, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
       }
       claimed.push(doc._id);
-      const total = Number(doc.amount || 0);
+      const total = getBatchPayableInfo(doc).payableTotal;
       const pendingOther = pendingPayMap.get(String(doc._id)) || 0;
       const remaining = Math.max(0, total - Number(doc.paidAmount || 0) - pendingOther);
       const payAmount = it.payAmount === undefined || it.payAmount === null || it.payAmount === '' ? remaining : Number(it.payAmount);
@@ -2599,9 +2663,9 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
       seen.add(String(it.requestId));
     }
 
-    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh hoặc Đã thanh toán
+    // Kiểm tra trước toàn bộ requestIds: chặn tuyệt đối phiếu Đã lập lệnh, Đã thanh toán hoặc TTTU phải thu lại / không chi bổ sung
     const preCheckDocs = await PaymentRequest.find({ _id: { $in: [...seen] } })
-      .select('requestCode isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
+      .select('requestCode title amount details isPaid paidStatus paymentStatus isPaymentOrderCreated paymentOrderCreated')
       .lean();
     const blockedList = [];
     for (const d of preCheckDocs) {
@@ -2610,7 +2674,7 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
     }
     if (blockedList.length > 0) {
       return res.status(400).json({
-        error: `Không thể đưa phiếu Đã lập lệnh hoặc Đã thanh toán vào đợt trình thanh toán: ${blockedList.join(', ')}`,
+        error: `Không thể đưa các phiếu sau vào đợt trình thanh toán: ${blockedList.join(', ')}`,
         blockedVouchers: blockedList
       });
     }
@@ -2653,8 +2717,8 @@ app.put('/api/payment-batches/:id', requireAuth, requireBatchRole(BATCH_VIEW_ROL
         throw Object.assign(new Error('Có phiếu không còn đủ điều kiện (đã bị từ chối, đã lập lệnh, đã thanh toán hoặc đã nằm trong đợt khác)!'), { status: 400 });
       }
 
-      const total = Number(doc.amount || 0);
-      const remaining = total - Number(doc.paidAmount || 0);
+      const total = getBatchPayableInfo(doc).payableTotal;
+      const remaining = Math.max(0, total - Number(doc.paidAmount || 0));
       const payAmount = it.payAmount === undefined || it.payAmount === null || it.payAmount === '' ? remaining : Number(it.payAmount);
       if (!Number.isFinite(payAmount) || payAmount <= 0 || payAmount > remaining) {
         throw Object.assign(new Error(`Số tiền thanh toán đợt này của phiếu ${doc.requestCode} không hợp lệ (tối đa ${remaining})!`), { status: 400 });
@@ -2754,8 +2818,32 @@ app.put('/api/payment-batches/:id/approve', requireAuth, requireBatchRole(['ktt'
     let deferredCount = 0;
     let adjustedCount = 0;
 
+    // Chuẩn hóa lại số tiền chi bổ sung cho các phiếu TTTU nằm trong đợt cũ (nếu có) trước khi duyệt
+    const batchReqIds = batch.items.map((x) => String(x.requestId || '')).filter((x) => mongoose.Types.ObjectId.isValid(x));
+    const batchReqDocs = batchReqIds.length
+      ? await PaymentRequest.find({ _id: { $in: batchReqIds } }).select('title amount details').lean()
+      : [];
+    const batchReqById = new Map(batchReqDocs.map((d) => [String(d._id), d]));
+
     for (const it of batch.items) {
       const rid = String(it.requestId || '');
+      const liveDoc = batchReqById.get(rid);
+      if (liveDoc && isAdvanceSettlementDoc(liveDoc)) {
+        const payInfo = getBatchPayableInfo(liveDoc);
+        if (payInfo.payableTotal <= 0) {
+          it.total = 0;
+          it.payAmount = 0;
+          it.remain = 0;
+          it.approved = false;
+        } else if (Number(it.total || 0) !== payInfo.payableTotal) {
+          const wasFull = Number(it.payAmount || 0) >= Number(it.total || 0) || Number(it.remain || 0) === 0;
+          it.total = payInfo.payableTotal;
+          it.payAmount = it.approved !== false
+            ? (wasFull ? payInfo.payableTotal : Math.min(Number(it.payAmount || 0), payInfo.payableTotal))
+            : 0;
+          it.remain = Math.max(0, payInfo.payableTotal - it.payAmount);
+        }
+      }
       const oldPay = Number(it.payAmount || 0);
       const oldRemain = Number(it.remain || 0);
       const oldApproved = it.approved !== false && oldPay > 0;
@@ -2908,14 +2996,19 @@ app.put('/api/payment-batches/:id/pay', requireAuth, requireBatchRole(BATCH_PAY_
       if (doc.paymentBatchId === batch.code) {
         doc.paymentBatchId = '';
       }
-      const payNow = it.approved === false ? 0 : Number(it.payAmount || 0);
+      const payInfo = getBatchPayableInfo(doc);
+      const targetPayable = payInfo.payableTotal;
+      let payNow = it.approved === false ? 0 : Number(it.payAmount || 0);
+      if (payInfo.isAdvanceSettlement) {
+        payNow = targetPayable > 0 ? Math.min(payNow, targetPayable) : 0;
+      }
       if (payNow <= 0) {
         await doc.save();
         continue;
       }
       const paid = Number(doc.paidAmount || 0) + payNow;
       doc.paidAmount = paid;
-      if (paid >= Number(doc.amount || 0)) {
+      if (paid >= targetPayable && targetPayable > 0) {
         doc.isPaid = true;
         doc.paidStatus = 'Đã thanh toán';
         doc.paidDate = today;
