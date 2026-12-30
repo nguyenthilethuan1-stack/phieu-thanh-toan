@@ -2048,9 +2048,31 @@
       }
     };
 
-    window.showDetailModal = function (id) {
-      const req = currentRequests.find(r => (r._id === id) || (r.id === id));
-      if (!req) return;
+    window.showDetailModal = async function (id) {
+      const targetId = String(id || '');
+      let req = (Array.isArray(currentRequests) ? currentRequests : []).find(r => String(r._id || r.id || '') === targetId);
+      if (!req && Array.isArray(window.allRequests)) {
+        req = window.allRequests.find(r => String(r._id || r.id || '') === targetId);
+      }
+      if (!req && targetId) {
+        try {
+          const resp = await fetch(`${API_BASE_URL}/api/requests`);
+          if (resp.ok) {
+            const data = await resp.json();
+            const list = Array.isArray(data) ? data : (data.requests || data.data || []);
+            req = list.find(r => String(r._id || r.id || '') === targetId);
+            if (req && Array.isArray(currentRequests) && !currentRequests.some(r => String(r._id || r.id || '') === targetId)) {
+              currentRequests.push(req);
+            }
+          }
+        } catch (e) {
+          console.error('Lỗi tải chi tiết phiếu:', e);
+        }
+      }
+      if (!req) {
+        alert('Không tìm thấy chi tiết phiếu này (có thể phiếu đã bị xóa hoặc bạn không có quyền xem)!');
+        return;
+      }
 
       const activeUser = currentUser || JSON.parse(sessionStorage.getItem('user') || '{}');
       const userRole = (activeUser.role || '').toLowerCase();
@@ -5492,12 +5514,12 @@
         } catch (e) { alert('❌ ' + e.message); }
       };
 
-      window.openBatchRequestDetail = function (requestId) {
+      window.openBatchRequestDetail = async function (requestId) {
         if (!requestId) return;
         const detailModal = document.getElementById('detailModal');
         if (detailModal) detailModal.style.zIndex = '10002';
         if (typeof window.showDetailModal === 'function') {
-          window.showDetailModal(String(requestId));
+          await window.showDetailModal(String(requestId));
         }
       };
 
