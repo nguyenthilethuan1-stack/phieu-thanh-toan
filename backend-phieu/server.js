@@ -2242,7 +2242,10 @@ const paymentBatchSchema = new mongoose.Schema({
     beneficiary: { type: String, default: '' },
     total: { type: Number, default: 0 },
     payAmount: { type: Number, default: 0 },
+    originalPayAmount: { type: Number, default: null },
     remain: { type: Number, default: 0 },
+    approved: { type: Boolean, default: true },
+    approvalHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
     note: { type: String, default: '' }
   }],
   paidAt: { type: Date, default: null },
@@ -2252,6 +2255,7 @@ const paymentBatchSchema = new mongoose.Schema({
   gdApprovedAt: { type: Date, default: null },
   gdApprovedBy: { type: String, default: '' },
   approvalComment: { type: String, default: '' },
+  approvalLogs: { type: [mongoose.Schema.Types.Mixed], default: [] },
   createdAt: { type: Date, default: Date.now }
 });
 const PaymentBatch = mongoose.model('PaymentBatch', paymentBatchSchema);
@@ -2387,32 +2391,59 @@ async function enrichBatchesWithLiveStatus(batches) {
   }));
 }
 
-// Phiếu đủ điều kiện đưa vào đợt trình (bao gồm cả phiếu đang Chờ duyệt, loại trừ tuyệt đối phiếu đã Từ chối / Đã thanh toán / Đã lập lệnh / đã thuộc đợt khác)
+// Tính tổng số tiền đang chờ chi trong các đợt chưa chi (trừ 1 đợt cụ thể nếu đang sửa)
+async function getPendingBatchPayMap(excludeBatchId = null) {
+  const filter = { status: { $in: ['Đã trình', 'KTT đã duyệt', 'GĐ đã duyệt chi'] } };
+  if (excludeBatchId) filter._id = { $ne: excludeBatchId };
+  const activeBatches = await PaymentBatch.find(filter).select('items').lean();
+  const map = new Map();
+  for (const b of activeBatches) {
+    for (const it of (Array.isArray(b.items) ? b.items : [])) {
+      if (it.approved === false) continue;
+      const amt = Number(it.payAmount || 0);
+      if (amt <= 0) continue;
+      const rid = String(it.requestId || '');
+      if (!rid) continue;
+      map.set(rid, (map.get(rid) || 0) + amt);
+    }
+  }
+  return map;
+}
+
+// Phiếu đủ điều kiện đưa vào đợt trình (bao gồm cả phiếu đang Chờ duyệt, loại trừ tuyệt đối phiếu đã Từ chối / Đã thanh toán / Đã lập lệnh / đã khóa đủ tiền ở đợt khác)
 app.get('/api/payment-batches/eligible', requireAuth, requireBatchRole(BATCH_VIEW_ROLES), async (req, res) => {
   try {
-    const list = await PaymentRequest.find({
-      isDeleted: { $ne: true },
-      status: { $not: /từ chối/i },
-      ...NOT_PAID_OR_ORDER_FILTER,
-      ...NO_BATCH_FILTER
-    }).sort({ submittedAt: -1 }).lean();
+    const [list, pendingPayMap] = await Promise.all([
+      PaymentRequest.find({
+        isDeleted: { $ne: true },
+        status: { $not: /từ chối/i },
+        ...NOT_PAID_OR_ORDER_FILTER,
+        ...NO_BATCH_FILTER
+      }).sort({ submittedAt: -1 }).lean(),
+      getPendingBatchPayMap(null)
+    ]);
     const items = list
       .filter((r) => !getVoucherBlockReasonForBatch(r))
-      .map((r) => ({
-        _id: r._id,
-        requestCode: r.requestCode,
-        title: r.generalTitle || r.title,
-        status: r.status || '',
-        voucherStatusLabel: formatVoucherProgressLabel(r),
-        isPaid: Boolean(r.isPaid || r.paidStatus === 'Đã thanh toán'),
-        isPaymentOrderCreated: Boolean(r.isPaymentOrderCreated || r.paymentOrderCreated),
-        createdBy: r.createdBy,
-        supplierName: r.supplierName,
-        department: r.department,
-        amount: r.amount,
-        paidAmount: Number(r.paidAmount || 0),
-        remaining: Number(r.amount || 0) - Number(r.paidAmount || 0)
-      }))
+      .map((r) => {
+        const rid = String(r._id);
+        const pendingInBatches = pendingPayMap.get(rid) || 0;
+        const remaining = Math.max(0, Number(r.amount || 0) - Number(r.paidAmount || 0) - pendingInBatches);
+        return {
+          _id: r._id,
+          requestCode: r.requestCode,
+          title: r.generalTitle || r.title,
+          status: r.status || '',
+          voucherStatusLabel: formatVoucherProgressLabel(r),
+          isPaid: Boolean(r.isPaid || r.paidStatus === 'Đã thanh toán'),
+          isPaymentOrderCreated: Boolean(r.isPaymentOrderCreated || r.paymentOrderCreated),
+          createdBy: r.createdBy,
+          supplierName: r.supplierName,
+          department: r.department,
+          amount: r.amount,
+          paidAmount: Number(r.paidAmount || 0) + pendingInBatches,
+          remaining
+        };
+      })
       .filter((r) => r.remaining > 0);
     res.json(items);
   } catch (err) {
@@ -2461,6 +2492,7 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
     }
 
     let code = await allocateBatchCode();
+    const pendingPayMap = await getPendingBatchPayMap(null);
     const items = [];
     for (const it of rawItems) {
       const doc = await PaymentRequest.findOneAndUpdate(
@@ -2479,10 +2511,17 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
       }
       claimed.push(doc._id);
       const total = Number(doc.amount || 0);
-      const remaining = total - Number(doc.paidAmount || 0);
+      const pendingOther = pendingPayMap.get(String(doc._id)) || 0;
+      const remaining = Math.max(0, total - Number(doc.paidAmount || 0) - pendingOther);
       const payAmount = it.payAmount === undefined || it.payAmount === null || it.payAmount === '' ? remaining : Number(it.payAmount);
       if (!Number.isFinite(payAmount) || payAmount <= 0 || payAmount > remaining) {
-        throw Object.assign(new Error(`Số tiền thanh toán đợt này của phiếu ${doc.requestCode} không hợp lệ (tối đa ${remaining})!`), { status: 400 });
+        throw Object.assign(new Error(`Số tiền thanh toán đợt này của phiếu ${doc.requestCode} không hợp lệ (tối đa ${remaining.toLocaleString('vi-VN')})!`), { status: 400 });
+      }
+      const remainAfter = remaining - payAmount;
+      // Nếu chỉ trình 1 phần (còn Để lại > 0), không khóa phiếu để vẫn chọn được phần còn lại vào đợt sau
+      if (remainAfter > 0) {
+        doc.paymentBatchId = '';
+        await doc.save();
       }
       items.push({
         requestId: String(doc._id),
@@ -2492,7 +2531,10 @@ app.post('/api/payment-batches', requireAuth, requireBatchRole(BATCH_VIEW_ROLES)
         beneficiary: doc.supplierName,
         total,
         payAmount,
-        remain: remaining - payAmount,
+        originalPayAmount: payAmount,
+        remain: remainAfter,
+        approved: true,
+        approvalHistory: [],
         note: String(it.note || '')
       });
     }
@@ -2682,12 +2724,137 @@ app.put('/api/payment-batches/:id/approve', requireAuth, requireBatchRole(['ktt'
     const actorName = req.user.fullName || req.user.username || '';
     const comment = String(req.body?.comment || '').trim();
     const now = new Date();
-    const totalPay = (batch.items || []).reduce((s, it) => s + Number(it.payAmount || 0), 0);
+    const isKttStep = roleNorm === 'ktt' || (roleNorm === 'admin' && batch.status === 'Đã trình');
+    const isGdStep = !isKttStep && (roleNorm === 'giam_doc' || roleNorm === 'admin');
 
-    if (roleNorm === 'ktt' || (roleNorm === 'admin' && batch.status === 'Đã trình')) {
-      if (batch.status !== 'Đã trình') {
-        return res.status(400).json({ error: 'Đợt trình đã được KTT duyệt trước đó!' });
+    if (!isKttStep && !isGdStep) {
+      return res.status(403).json({ error: 'Bạn không có quyền duyệt đợt trình này!' });
+    }
+    if (isKttStep && batch.status !== 'Đã trình') {
+      return res.status(400).json({ error: 'Đợt trình đã được KTT duyệt trước đó!' });
+    }
+    if (isGdStep && batch.status === 'GĐ đã duyệt chi') {
+      return res.status(400).json({ error: 'Đợt trình đã được Giám đốc duyệt chi!' });
+    }
+
+    // Xử lý duyệt chi linh hoạt từng dòng (bỏ tích hoãn sang đợt sau hoặc giảm số tiền thanh toán đợt này)
+    const incomingItems = Array.isArray(req.body?.items) ? req.body.items : null;
+    const itemOverrideMap = new Map();
+    if (incomingItems) {
+      incomingItems.forEach((ov) => {
+        if (ov && ov.requestId) itemOverrideMap.set(String(ov.requestId), ov);
+      });
+    }
+
+    const stepLabel = isKttStep ? 'KTT' : 'Giám đốc';
+    const unlockedIds = [];
+    const lockedIds = [];
+    const changes = [];
+    let approvedCount = 0;
+    let deferredCount = 0;
+    let adjustedCount = 0;
+
+    for (const it of batch.items) {
+      const rid = String(it.requestId || '');
+      const oldPay = Number(it.payAmount || 0);
+      const oldRemain = Number(it.remain || 0);
+      const oldApproved = it.approved !== false && oldPay > 0;
+      const maxAllowed = Math.min(Number(it.total || 0), oldPay + oldRemain);
+
+      if (it.originalPayAmount === null || it.originalPayAmount === undefined) {
+        it.originalPayAmount = oldPay;
       }
+
+      if (itemOverrideMap.has(rid)) {
+        const ov = itemOverrideMap.get(rid);
+        const wantApproved = ov.approved !== false;
+        let nextPay = wantApproved ? Number(ov.payAmount) : 0;
+        if (!Number.isFinite(nextPay) || nextPay < 0 || nextPay > maxAllowed) {
+          return res.status(400).json({
+            error: `Số tiền duyệt chi của phiếu ${it.requestCode || rid} không hợp lệ (phải từ 0 đến ${maxAllowed.toLocaleString('vi-VN')} VNĐ)!`
+          });
+        }
+        const finalApproved = wantApproved && nextPay > 0;
+        if (!finalApproved) nextPay = 0;
+        const nextRemain = Math.max(0, maxAllowed - nextPay);
+
+        if (finalApproved !== oldApproved || nextPay !== oldPay) {
+          let action = 'adjusted';
+          if (!finalApproved && oldApproved) action = 'deferred';
+          else if (finalApproved && !oldApproved) action = 'restored';
+          else if (nextPay < oldPay) action = 'reduced';
+
+          const entry = {
+            at: now,
+            by: actorName,
+            role: roleNorm,
+            step: stepLabel,
+            action,
+            fromAmount: oldPay,
+            toAmount: nextPay,
+            remain: nextRemain
+          };
+          if (!Array.isArray(it.approvalHistory)) it.approvalHistory = [];
+          it.approvalHistory.push(entry);
+          changes.push({ requestCode: it.requestCode || rid, ...entry });
+          if (action === 'reduced' || action === 'adjusted') adjustedCount++;
+        }
+
+        it.approved = finalApproved;
+        it.payAmount = nextPay;
+        it.remain = nextRemain;
+      }
+
+      if (it.approved === false || Number(it.payAmount || 0) <= 0) {
+        deferredCount++;
+        unlockedIds.push(rid);
+      } else {
+        approvedCount++;
+        if (Number(it.remain || 0) > 0) {
+          // Duyệt chi 1 phần (Để lại > 0) -> mở khóa phiếu để vẫn chọn được phần còn lại vào đợt sau
+          unlockedIds.push(rid);
+        } else {
+          lockedIds.push(rid);
+        }
+      }
+    }
+
+    // Mở khóa các phiếu bị bỏ tích hoặc còn Để lại > 0
+    if (unlockedIds.length > 0) {
+      await PaymentRequest.updateMany(
+        { _id: { $in: unlockedIds }, paymentBatchId: batch.code },
+        { $set: { paymentBatchId: '' } }
+      );
+    }
+    if (lockedIds.length > 0) {
+      await PaymentRequest.updateMany(
+        { _id: { $in: lockedIds }, ...NO_BATCH_FILTER },
+        { $set: { paymentBatchId: batch.code } }
+      );
+    }
+
+    const totalPay = (batch.items || []).reduce((s, it) => s + (it.approved === false ? 0 : Number(it.payAmount || 0)), 0);
+    if (!Array.isArray(batch.approvalLogs)) batch.approvalLogs = [];
+    batch.approvalLogs.push({
+      at: now,
+      by: actorName,
+      role: roleNorm,
+      step: stepLabel,
+      comment,
+      approvedCount,
+      deferredCount,
+      adjustedCount,
+      totalPayAmount: totalPay,
+      changes
+    });
+    batch.markModified('items');
+    batch.markModified('approvalLogs');
+
+    const summarySuffix = deferredCount > 0 || adjustedCount > 0
+      ? ` (duyệt ${approvedCount} phiếu${deferredCount ? `, hoãn ${deferredCount} phiếu` : ''}${adjustedCount ? `, điều chỉnh tiền ${adjustedCount} phiếu` : ''} — ${totalPay.toLocaleString('vi-VN')} VNĐ)`
+      : ` (${approvedCount} phiếu — ${totalPay.toLocaleString('vi-VN')} VNĐ)`;
+
+    if (isKttStep) {
       batch.status = 'KTT đã duyệt';
       batch.kttApprovedAt = now;
       batch.kttApprovedBy = actorName;
@@ -2696,7 +2863,7 @@ app.put('/api/payment-batches/:id/approve', requireAuth, requireBatchRole(['ktt'
       await notifyBatchEvent(
         batch,
         ['giam_doc', 'kt_thanhtoan'],
-        `✅ KTT (${actorName}) đã duyệt đợt trình ${batch.code} (${batch.items.length} phiếu — ${totalPay.toLocaleString('vi-VN')} VNĐ), chờ Giám đốc duyệt chi.`,
+        `✅ KTT (${actorName}) đã duyệt đợt trình ${batch.code}${summarySuffix}, chờ Giám đốc duyệt chi.`,
         req.user,
         comment
       );
@@ -2704,27 +2871,20 @@ app.put('/api/payment-batches/:id/approve', requireAuth, requireBatchRole(['ktt'
       return res.json({ message: `KTT đã duyệt đợt ${batch.code}!`, batch });
     }
 
-    if (roleNorm === 'giam_doc' || roleNorm === 'admin') {
-      if (batch.status === 'GĐ đã duyệt chi') {
-        return res.status(400).json({ error: 'Đợt trình đã được Giám đốc duyệt chi!' });
-      }
-      batch.status = 'GĐ đã duyệt chi';
-      batch.gdApprovedAt = now;
-      batch.gdApprovedBy = actorName;
-      if (comment) batch.approvalComment = comment;
-      await batch.save();
-      await notifyBatchEvent(
-        batch,
-        ['kt_thanhtoan', 'ktt'],
-        `✅ Giám đốc (${actorName}) đã duyệt chi đợt trình ${batch.code} (${batch.items.length} phiếu — ${totalPay.toLocaleString('vi-VN')} VNĐ).`,
-        req.user,
-        comment
-      );
-      scheduleAutoBackupOnChange('batch-approve-gd');
-      return res.json({ message: `Giám đốc đã duyệt chi đợt ${batch.code}!`, batch });
-    }
-
-    return res.status(403).json({ error: 'Bạn không có quyền duyệt đợt trình này!' });
+    batch.status = 'GĐ đã duyệt chi';
+    batch.gdApprovedAt = now;
+    batch.gdApprovedBy = actorName;
+    if (comment) batch.approvalComment = comment;
+    await batch.save();
+    await notifyBatchEvent(
+      batch,
+      ['kt_thanhtoan', 'ktt'],
+      `✅ Giám đốc (${actorName}) đã duyệt chi đợt trình ${batch.code}${summarySuffix}.`,
+      req.user,
+      comment
+    );
+    scheduleAutoBackupOnChange('batch-approve-gd');
+    return res.json({ message: `Giám đốc đã duyệt chi đợt ${batch.code}!`, batch });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2745,9 +2905,16 @@ app.put('/api/payment-batches/:id/pay', requireAuth, requireBatchRole(BATCH_PAY_
     for (const it of batch.items) {
       const doc = await PaymentRequest.findById(it.requestId);
       if (!doc) continue;
-      const paid = Number(doc.paidAmount || 0) + Number(it.payAmount || 0);
+      if (doc.paymentBatchId === batch.code) {
+        doc.paymentBatchId = '';
+      }
+      const payNow = it.approved === false ? 0 : Number(it.payAmount || 0);
+      if (payNow <= 0) {
+        await doc.save();
+        continue;
+      }
+      const paid = Number(doc.paidAmount || 0) + payNow;
       doc.paidAmount = paid;
-      doc.paymentBatchId = '';
       if (paid >= Number(doc.amount || 0)) {
         doc.isPaid = true;
         doc.paidStatus = 'Đã thanh toán';
